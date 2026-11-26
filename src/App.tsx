@@ -1,0 +1,113 @@
+import { useEffect } from 'react';
+import { AnimatePresence, LayoutGroup, motion, MotionConfig, type Variants } from 'motion/react';
+import { useStore, type ScreenId } from './state/store';
+import { applyTheme } from './theme/themes';
+import { setAmbient, setMusicVolume, setSfxVolume, unlockAudio, play } from './audio/sound';
+import { FxLayer, Parallax } from './components/FxLayer';
+import { Icon, spring } from './components/ui';
+import { Home } from './screens/Home';
+import { Saves } from './screens/Saves';
+import { Settings } from './screens/Settings';
+import { ComingSoon } from './screens/ComingSoon';
+import { PlanFlow } from './screens/plan/PlanFlow';
+
+const NAV: { id: ScreenId | string; label: string; icon: string; soon?: string }[] = [
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'saves', label: 'Saves', icon: 'save' },
+  { id: 'rank', label: 'Agent rank', icon: 'rank', soon: 'Travel Agent Rank' },
+  { id: 'ach', label: 'Achievements', icon: 'star', soon: 'Achievements' },
+  { id: 'tut', label: 'Tutorials', icon: 'flag', soon: 'Tutorials' },
+  { id: 'settings', label: 'Settings', icon: 'gear' },
+];
+
+const screenVariants: Variants = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 80, rotate: dir * 0.6, filter: 'blur(6px)' }),
+  center: { opacity: 1, x: 0, rotate: 0, filter: 'blur(0px)', transition: { type: 'spring' as const, stiffness: 260, damping: 28 } },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -60, scale: 0.98, filter: 'blur(4px)', transition: { duration: 0.2 } }),
+};
+
+function Sidebar() {
+  const { screen, go, showComingSoon, comingSoon } = useStore();
+  const save = useStore((s) => s.saves.find((x) => x.id === s.activeSaveId));
+  const inPlan = screen.startsWith('plan');
+  const activeId = screen === 'coming-soon' ? NAV.find((n) => n.soon === comingSoon)?.id : inPlan ? 'home' : screen;
+  return (
+    <motion.nav aria-label="Main" className="card"
+      initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring, delay: 0.1 }}
+      style={{ position: 'relative', zIndex: 1, width: 236, flexShrink: 0, padding: '22px 14px', display: 'flex', flexDirection: 'column', gap: 6, margin: 20, marginRight: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 18px' }}>
+        <motion.svg whileHover={{ rotate: [-6, 6, 0], scale: 1.08 }} width="42" height="42" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="56" fill="var(--primary)" />
+          <path d="M60 22c-16 0-29 12-29 28 0 22 29 46 29 46s29-24 29-46c0-16-13-28-29-28z" fill="var(--card)" />
+          <path d="M49 58c0-12 9-19 22-19 0 13-7 22-19 22l-3-3z" fill="var(--primary)" />
+        </motion.svg>
+        <span className="display" style={{ fontWeight: 700, fontSize: 28 }}>Itinera</span>
+      </div>
+      {NAV.map((n) => {
+        const active = activeId === n.id;
+        return (
+          <button key={n.id} onMouseEnter={() => play('hover')}
+            onClick={() => { play('tap'); if (n.soon) showComingSoon(n.soon); else go(n.id as ScreenId, -1); }}
+            aria-current={active ? 'page' : undefined}
+            style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 18, fontSize: 16, color: active ? 'var(--on-primary)' : 'var(--ink)', textAlign: 'left', transition: 'color .2s' }}>
+            {active && <motion.span layoutId="nav-pill" transition={spring} style={{ position: 'absolute', inset: 0, borderRadius: 18, background: 'var(--primary)' }} />}
+            <motion.span style={{ position: 'relative', display: 'flex' }} whileHover={{ rotate: -10, scale: 1.15 }}><Icon name={n.icon} /></motion.span>
+            <span style={{ position: 'relative' }}>{n.label}</span>
+            {n.soon && <span style={{ position: 'relative', marginLeft: 'auto', fontSize: 10, opacity: 0.7 }}>SOON</span>}
+          </button>
+        );
+      })}
+      <div style={{ marginTop: 'auto', padding: 14, borderRadius: 18, background: 'var(--soft)', fontSize: 13 }}>
+        <p style={{ fontWeight: 800 }}>{save ? save.name : 'Quick play'}</p>
+        <p className="muted" style={{ fontSize: 12 }}>{save ? `${save.trips.length} trip${save.trips.length === 1 ? '' : 's'} saved` : 'Nothing is saved'}</p>
+      </div>
+    </motion.nav>
+  );
+}
+
+function CurrentScreen({ id }: { id: ScreenId }) {
+  if (id === 'home') return <Home />;
+  if (id === 'saves') return <Saves />;
+  if (id === 'settings') return <Settings />;
+  if (id === 'coming-soon') return <ComingSoon />;
+  return <PlanFlow />;
+}
+
+export default function App() {
+  const { settings, screen, dir } = useStore();
+
+  useEffect(() => { applyTheme(settings.theme); }, [settings.theme]);
+  useEffect(() => { setSfxVolume(settings.sfx); }, [settings.sfx]);
+  useEffect(() => { setMusicVolume(settings.music); }, [settings.music]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduce-motion', settings.reduceMotion);
+  }, [settings.reduceMotion]);
+  useEffect(() => {
+    const start = () => { unlockAudio(); setAmbient(useStore.getState().settings.ambient); window.removeEventListener('pointerdown', start); };
+    window.addEventListener('pointerdown', start);
+    return () => window.removeEventListener('pointerdown', start);
+  }, []);
+
+  // Plan steps share one animated shell, so only animate between top-level areas.
+  const areaKey = screen.startsWith('plan') ? 'plan' : screen;
+
+  return (
+    <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'never'}>
+      <LayoutGroup>
+        <div className="paper" style={{ height: '100%', display: 'flex', position: 'relative' }}>
+          <Parallax />
+          <Sidebar />
+          <main style={{ flex: 1, minWidth: 0, position: 'relative', zIndex: 1, overflow: 'hidden' }}>
+            <AnimatePresence mode="popLayout" custom={dir} initial={false}>
+              <motion.div key={areaKey} custom={dir} variants={screenVariants} initial="enter" animate="center" exit="exit"
+                style={{ position: 'absolute', inset: 0 }}>
+                <CurrentScreen id={screen} />
+              </motion.div>
+            </AnimatePresence>
+          </main>
+          <FxLayer />
+        </div>
+      </LayoutGroup>
+    </MotionConfig>
+  );
+}
