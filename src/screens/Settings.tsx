@@ -61,11 +61,12 @@ export function Settings() {
         <Row label="Fullscreen" hint="Or press F11 any time. Esc leaves fullscreen."><Toggle label="Fullscreen" on={settings.fullscreen} onChange={(v) => setSettings({ fullscreen: v })} /></Row>
         <Row label="Reduce motion" hint="Turns off tilting, trails and big transitions"><Toggle label="Reduce motion" on={settings.reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} /></Row>
         <Row label="Dot's tips" hint="Speech bubbles with hints"><Toggle label="Dot's tips" on={settings.hints} onChange={(v) => setSettings({ hints: v })} /></Row>
-        <Row label="Difficulty" hint="Advanced adds real booking windows and sell-outs (coming soon)">
+        <Row label="Difficulty" hint="Advanced adds monthly rent, harsher reviews and more resorts selling out on busy dates">
           <Segmented id="diff" value={settings.difficulty} options={[{ value: 'basic', label: 'Basic' }, { value: 'advanced', label: 'Advanced' }]} onChange={(v) => setSettings({ difficulty: v })} />
         </Row>
+        <Row label="Debug mode" hint="Shows a Debug button with time travel: skip days, jump to a season, a featured client or a callback"><Toggle label="Debug mode" on={settings.debug} onChange={(v) => { setSettings({ debug: v }); dot(v ? 'curious' : 'happy', v ? 'Debug mode on. Look for the Debug button in the bottom left.' : 'Debug mode off.'); }} /></Row>
         <Row label="Replay tutorials" hint="Tours play again the next time you visit each screen"><button className="chip" onClick={() => { play('tap'); setSettings({ toursSeen: [] }); }}>Reset tours</button></Row>
-        <Row label="Version"><span className="muted">v{APP_VERSION} · Walt Disney World pack 2027.1</span></Row>
+        <Row label="Version"><span className="muted">v{APP_VERSION} · Walt Disney World + Universal Orlando packs 2027.1</span></Row>
       </motion.section>
     </motion.div>
   );

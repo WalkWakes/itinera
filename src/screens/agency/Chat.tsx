@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSave, useStore } from '../../state/store';
-import { QUESTIONS, WANTS, type QuestionId } from '../../data/agency';
+import { QUESTIONS, WANTS, STORIES, TEMPER, LENS, type QuestionId } from '../../data/agency';
 import { originBy } from '../../data/travel';
-import { ask, decline, startPlanning, maxQuestions, questionText, clientDates } from '../../lib/agency';
+import { ask, decline, startPlanning, maxQuestions, questionText, clientDates, knows } from '../../lib/agency';
 import { money } from '../../lib/cost';
 import { Pressable, Badge, Icon, spring } from '../../components/ui';
 import { Family } from './Agency';
@@ -38,6 +38,8 @@ export function Chat() {
   const left = max - c.asked.length;
   const lead = c.members[0];
   const canPlan = c.status === 'inbox' || c.status === 'talking';
+  const k = knows(c);
+  const clashOf = (mid: string, wid: string) => (k.clash && c.clash && ((c.clash.a === mid && c.clash.wa === wid) || (c.clash.b === mid && c.clash.wb === wid)) ? c.members.find((m) => m.id === (c.clash!.a === mid ? c.clash!.b : c.clash!.a))?.name : null);
 
   const askQ = (q: QuestionId) => {
     if (typing || left <= 0) return;
@@ -60,7 +62,7 @@ export function Chat() {
           <Pressable variant="soft" aria-label="Back to the office" style={{ padding: 10 }} onClick={() => go('agency', -1)}><Icon name="back" size={18} /></Pressable>
           <Family c={c} size={36} />
           <div style={{ flex: 1 }}>
-            <p style={{ fontWeight: 800, fontSize: 17 }}>The {c.family}s {c.vip && <Badge tone="warn">VIP</Badge>}</p>
+            <p style={{ fontWeight: 800, fontSize: 17 }}>The {c.family}s {c.vip && <Badge tone="warn">VIP</Badge>} {c.returning && <Badge tone="sun">Returning</Badge>}</p>
             <p className="muted" style={{ fontSize: 13 }}>{typing ? `${lead.name} is typing…` : 'On the phone'}</p>
           </div>
           <Badge tone={left > 0 ? 'sky' : 'soft'}>{left} question{left === 1 ? '' : 's'} left</Badge>
@@ -113,7 +115,30 @@ export function Chat() {
           <Badge>{c.homeCity === 'LOCAL' ? 'Driving in' : `From ${originBy(c.homeCity).city}`}</Badge>
           <Badge>{clientDates(c)}</Badge>
           <Badge tone="ok">{money(c.budget)}{c.asked.includes('budget') ? (c.softBudget ? ' · a little flexible' : ' · hard limit') : ''}</Badge>
+          {c.referredBy && <Badge tone="sun">Sent by the {c.referredBy}s</Badge>}
         </div>
+        {c.returning && (
+          <p style={{ fontSize: 13, fontWeight: 700, padding: '8px 12px', borderRadius: 14, background: 'var(--soft)', boxShadow: 'inset 0 0 0 2px var(--sun)' }}>
+            Trip #{c.returning.visits} with you. Last time: {'★'.repeat(c.returning.stars)}{'☆'.repeat(5 - c.returning.stars)}. You still remember what they told you, but someone's tastes have changed.
+          </p>
+        )}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          {[
+            { label: 'Personality', value: k.persona ? `${TEMPER[c.persona.temper].label} · cares about ${LENS[c.persona.lens].label.toLowerCase()}` : '?', hint: k.persona ? `${TEMPER[c.persona.temper].hint} ${LENS[c.persona.lens].hint}` : 'Ask what makes a trip great for them.' },
+            { label: 'Occasion', value: k.story ? (c.story ? STORIES[c.story.id].label : 'Just a vacation') : '?', hint: k.story ? (c.story ? `The big moment needs: ${c.story.moment.map((w) => WANTS[w].label).join(' + ')}.` : 'No special moment to nail.') : 'Ask if the trip is for anything special.' },
+          ].map((f) => (
+            <motion.div key={f.label} layout title={f.hint} style={{ padding: 10, borderRadius: 14, background: 'var(--soft)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <span className="muted" style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase' }}>{f.label}</span>
+              <AnimatePresence mode="wait"><motion.span key={f.value} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring} style={{ fontWeight: 800, fontSize: 13 }}>{f.value}</motion.span></AnimatePresence>
+              <span className="muted" style={{ fontSize: 11 }}>{f.hint}</span>
+            </motion.div>
+          ))}
+        </div>
+        {k.clash && c.clash && (
+          <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} style={{ fontSize: 13, fontWeight: 700, padding: '8px 12px', borderRadius: 14, background: 'var(--warn-bg)', color: 'var(--warn-ink)' }}>
+            ⚡ {c.members.find((m) => m.id === c.clash!.a)?.name} and {c.members.find((m) => m.id === c.clash!.b)?.name} want opposite things. You can't fully please both, so pick a side or find a middle ground.
+          </motion.p>
+        )}
         {c.members.map((m, i) => {
           const known = m.wants.filter((w) => c.revealed.includes(`${m.id}:${w.id}`));
           const hidden = m.wants.length - known.length;
@@ -122,13 +147,14 @@ export function Chat() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ width: 26, height: 26, borderRadius: 99, background: m.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 12 }}>{m.name[0]}</span>
                 <p style={{ fontWeight: 800 }}>{m.name}, {m.age}</p>
+                {m.note && <Badge tone="sky">{m.note}</Badge>}
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <AnimatePresence>
                   {known.map((w) => (
                     <motion.span key={w.id} initial={{ scale: 0, rotate: -10 }} animate={{ scale: 1, rotate: 0 }} transition={spring} className="chip"
                       style={{ background: w.w === 2 ? 'var(--warn-bg)' : 'var(--card)', color: w.w === 2 ? 'var(--warn-ink)' : 'var(--ink)', fontSize: 12 }}>
-                      {w.w === 2 && 'Must: '}{WANTS[w.id].label}
+                      {clashOf(m.id, w.id) && '⚡ '}{w.w === 2 && 'Must: '}{WANTS[w.id].label}
                     </motion.span>
                   ))}
                 </AnimatePresence>
@@ -137,7 +163,7 @@ export function Chat() {
             </motion.div>
           );
         })}
-        <p className="muted" style={{ fontSize: 12 }}>"?" means something you haven't found out yet. "Must" means it matters twice as much.</p>
+        <p className="muted" style={{ fontSize: 12 }}>"?" means something you haven't found out yet. "Must" means it matters twice as much. ⚡ marks wants that clash.</p>
       </motion.aside>
     </div>
   );

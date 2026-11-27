@@ -4,7 +4,7 @@ import { useStore, useTrip, useSave } from '../../state/store';
 import { resortsFor, categoriesFor, RESORT_META, pinsFor, quoteStay, travelMinutes, resortById, type Category, type Resort, type DestId } from '../../data/resorts';
 import { roomDiscount } from '../../lib/cost';
 import { unlockById } from '../../data/unlocks';
-import { agencyCanBook } from '../../data/agency';
+import { agencyCanBook, isSoldOut } from '../../data/agency';
 import { rise, stagger, PriceSource, Badge, Pressable, spring, Icon } from '../../components/ui';
 import { useFirstTimeTour } from '../../components/Coach';
 import { money, roomsNeeded } from '../../lib/cost';
@@ -160,6 +160,7 @@ export function Hotel() {
   const go = useStore((s) => s.go);
   const save = useSave();
   const { career, has } = useCareer();
+  const advanced = useStore((s) => s.settings.difficulty === 'advanced');
   const [filter, setFilter] = useState<Filter>('All');
   const [modes, setModes] = useState<string[]>([]);
   const [sort, setSort] = useState<SortKey>('price');
@@ -262,8 +263,9 @@ export function Hotel() {
               const q = quoteStay(r, r.rooms[0], trip.checkIn, trip.nights, disc.pct);
               const forClient = trip.kind === 'client';
               const unlocked = forClient ? agencyCanBook(r.category, save.agency.upgrades) : has(`resort:${r.id}`);
-              const isOpen = openId === r.id && unlocked;
               const sel = trip.resortId === r.id;
+              const sold = forClient && !sel && isSoldOut(r, trip.checkIn, trip.nights, advanced);
+              const isOpen = openId === r.id && unlocked && !sold;
               const inCompare = compare.includes(r.id);
               const hot = hover === r.id;
               return (
@@ -306,7 +308,11 @@ export function Hotel() {
                         {r.transport.map((t) => <Badge key={t} tone="sky">{t}</Badge>)}
                       </div>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                        {unlocked ? (
+                        {sold ? (
+                          <motion.span initial={{ rotate: -8, scale: 1.4, opacity: 0 }} animate={{ rotate: -4, scale: 1, opacity: 1 }} transition={spring}
+                            title="Busy dates fill up. Try another resort, or different dates next time."
+                            style={{ border: '2.5px solid var(--coral)', color: 'var(--coral)', borderRadius: 10, padding: '4px 10px', fontSize: 12, fontWeight: 800, letterSpacing: '.08em' }}>SOLD OUT THESE DATES</motion.span>
+                        ) : unlocked ? (
                           <Pressable variant={isOpen ? 'dark' : 'primary'} style={{ padding: '9px 16px', fontSize: 14 }} onClick={() => setOpenId(isOpen ? null : r.id)}>{isOpen ? 'Hide rooms' : sel ? 'Change room' : 'See rooms'}</Pressable>
                         ) : (
                           <Pressable variant="sun" style={{ padding: '9px 16px', fontSize: 14 }} onClick={() => go(forClient ? 'agency' : 'shop', 1)}>{forClient ? `Needs a ${r.category === 'Partner' ? 'partner hotel' : r.category} partnership` : `Locked · ${unlockById(`resort:${r.id}`)?.cost} pts in shop`}</Pressable>

@@ -1,14 +1,16 @@
 // The travel agency: what clients want, how you find out, and who walks in the door.
-import { addDays } from './seasons';
+import { addDays, nightsList, seasonOf } from './seasons';
+import type { Resort } from './resorts';
 import { ORIGINS, originBy } from './travel';
 
 export type WantId =
   | 'castle' | 'starwars' | 'epcot-food' | 'animals' | 'pool' | 'luxury' | 'cheap' | 'walkless' | 'rest'
   | 'max-parks' | 'nonstop' | 'no-early' | 'arrive-early' | 'comfort' | 'big-room' | 'together'
-  | 'potter' | 'nintendo' | 'coasters' | 'volcano' | 'minions' | 'express';
+  | 'potter' | 'nintendo' | 'coasters' | 'volcano' | 'minions' | 'express'
+  | 'pixar' | 'thrills' | 'splash';
 export type Dest = 'wdw' | 'uor';
 
-export type QuestionId = 'musts' | 'stay' | 'pace' | 'travel' | 'budget' | 'kids' | 'dislikes';
+export type QuestionId = 'musts' | 'stay' | 'pace' | 'travel' | 'budget' | 'kids' | 'dislikes' | 'occasion' | 'agree' | 'great';
 
 export interface WantDef { id: WantId; label: string; q: QuestionId; line: (n: string) => string; good: (n: string) => string; bad: (n: string) => string; }
 
@@ -34,6 +36,9 @@ export const WANTS: Record<WantId, WantDef> = {
   volcano: { id: 'volcano', label: 'Volcano Bay water park', q: 'musts', line: (n) => `${n} wants a day at Volcano Bay.`, good: (n) => `${n} floated the lazy river and braved the volcano slide at Volcano Bay.`, bad: (n) => `${n} kept asking about the volcano water park.` },
   minions: { id: 'minions', label: 'Minion Land', q: 'musts', line: (n) => `${n} loves the Minions more than anything.`, good: (n) => `${n} met the Minions and got a banana-shaped treat.`, bad: (n) => `${n} cried because there was no Universal Studios day for the Minions.` },
   express: { id: 'express', label: 'Skipping the lines', q: 'pace', line: (n) => `${n} refuses to wait in long lines. Whatever it takes.`, good: (n) => `Express Pass meant ${n} breezed past the lines all day.`, bad: (n) => `${n} spent hours in standby lines and was miserable.` },
+  pixar: { id: 'pixar', label: 'Toy Story Land', q: 'musts', line: (n) => `${n} wants to be shrunk down to toy size in Toy Story Land.`, good: (n) => `${n} rode Slinky Dog Dash twice and hugged Woody.`, bad: (n) => `No Hollywood Studios day, so ${n} never saw Toy Story Land.` },
+  thrills: { id: 'thrills', label: 'Disney thrill rides', q: 'musts', line: (n) => `${n} wants every big ride: TRON, Guardians, Tower of Terror, Everest.`, good: (n) => `${n} hit TRON, Guardians and the Tower. Thrill quota: met.`, bad: (n) => `${n} only got to one or two of the big rides. Not enough.` },
+  splash: { id: 'splash', label: 'A Disney water park day', q: 'musts', line: (n) => `${n} keeps asking about Typhoon Lagoon and the giant wave pool.`, good: (n) => `${n} body-surfed the wave pool at Typhoon Lagoon all afternoon.`, bad: (n) => `No water park on the ticket. ${n} was really let down.` },
   together: { id: 'together', label: 'Everyone in one room', q: 'stay', line: (n) => `${n} really wants the whole family in one room together.`, good: (n) => `${n} loved having everyone together in one room.`, bad: (n) => `${n} hated splitting the family across rooms.` },
 };
 
@@ -45,11 +50,57 @@ export const QUESTIONS: { id: QuestionId; text: string }[] = [
   { id: 'budget', text: 'How firm is the budget?' },
   { id: 'kids', text: 'Tell me about the kids.' },
   { id: 'dislikes', text: 'Is there anything that would ruin this trip?' },
+  { id: 'occasion', text: 'Is this trip for anything special?' },
+  { id: 'agree', text: 'Does everyone want the same things?' },
+  { id: 'great', text: 'What makes a trip great for you?' },
 ];
 
+// ---------- Personalities ----------
+/** How hard they are to please. */
+export type Temper = 'easygoing' | 'normal' | 'picky';
+/** What they judge a trip on most. */
+export type Lens = 'value' | 'magic' | 'comfort' | 'smooth';
+export interface Persona { temper: Temper; lens: Lens; }
+
+export const TEMPER: Record<Temper, { label: string; bad: number; good: number; shift: number; line: string; hint: string }> = {
+  easygoing: { label: 'Easygoing', bad: 0.7, good: 1.1, shift: -6, line: "Honestly, we're easy to please.", hint: 'Small misses roll off them, and stars come easier.' },
+  normal: { label: 'Fair', bad: 1, good: 1, shift: 0, line: "We'll know a good trip when we see it.", hint: 'They judge the trip on what actually happens.' },
+  picky: { label: 'Picky', bad: 1.3, good: 0.85, shift: 6, line: "I'll be honest, I notice everything.", hint: 'Bad moments hit 30% harder, and every star takes a higher score.' },
+};
+
+export const LENS: Record<Lens, { label: string; line: string; hint: string; weight: (w: WantId) => number }> = {
+  value: { label: 'Value', line: 'Feeling like we got our money\'s worth.', hint: 'Saving money counts 1.3x, and going over budget stings more.', weight: (w) => (w === 'cheap' ? 1.3 : 1) },
+  magic: { label: 'Big moments', line: 'Those big, wow moments we talk about for years.', hint: 'Park and ride musts count 1.25x, and the occasion matters more.', weight: (w) => (WANTS[w].q === 'musts' ? 1.25 : 1) },
+  comfort: { label: 'Comfort', line: 'Being comfortable the whole time. Nice room, easy flights.', hint: 'Resort and flight wants count 1.25x.', weight: (w) => (WANTS[w].q === 'stay' || WANTS[w].q === 'travel' ? 1.25 : 1) },
+  smooth: { label: 'No stress', line: 'Everything running smoothly. No rushing, no hassle.', hint: 'Pacing and flight-timing wants count 1.25x.', weight: (w) => (WANTS[w].q === 'pace' || w === 'nonstop' || w === 'arrive-early' || w === 'no-early' ? 1.25 : 1) },
+};
+
+// ---------- Occasions ----------
+export type StoryId = 'first-visit' | 'honeymoon' | 'anniversary' | 'proposal' | 'milestone' | 'graduation' | 'fresh-start' | 'surprise' | 'birthday' | 'bucket-list';
+export interface Story { id: StoryId; moment: WantId[]; }
+interface StoryDef { label: string; moment: Record<Dest, WantId[]>; reveal: (lead: string, fam: string) => string; good: (fam: string) => string; bad: (fam: string) => string; }
+
+export const STORIES: Record<StoryId, StoryDef> = {
+  'first-visit': { label: 'First visit ever', moment: { wdw: ['castle'], uor: ['potter'] }, reveal: () => "It's our first time ever. We've waited years for this. The first look is going to be huge.", good: (f) => `The ${f}s' first look was everything they dreamed of. There were tears.`, bad: (f) => `The ${f}s never got that big first-look moment. It's what they'll remember.` },
+  honeymoon: { label: 'Honeymoon', moment: { wdw: ['luxury', 'rest'], uor: ['luxury', 'rest'] }, reveal: () => "We just got married! We want it to feel special, and we want time to actually relax together.", good: (f) => `The ${f}s' honeymoon felt like a honeymoon: beautiful room, slow mornings.`, bad: (f) => `It didn't feel like a honeymoon to the ${f}s. Too ordinary, too rushed.` },
+  anniversary: { label: 'Anniversary', moment: { wdw: ['luxury', 'epcot-food'], uor: ['luxury', 'walkless'] }, reveal: () => "It's our anniversary. Something a little fancy, and a nice dinner out, would mean a lot.", good: (f) => `The ${f}s toasted their anniversary in style. Perfect.`, bad: (f) => `The anniversary fell flat for the ${f}s. Nothing felt special.` },
+  proposal: { label: 'A secret proposal', moment: { wdw: ['castle', 'luxury'], uor: ['potter', 'luxury'] }, reveal: () => "Okay, don't say anything, but... I'm proposing on this trip. It has to be somewhere magical, and we need a gorgeous place to celebrate after.", good: (f) => 'They said YES! The proposal went perfectly.', bad: () => 'The proposal happened, but the setting was all wrong. Not the story they wanted to tell.' },
+  milestone: { label: 'A big milestone birthday', moment: { wdw: ['walkless', 'together'], uor: ['walkless', 'together'] }, reveal: () => "It's a big birthday for the head of our family. What matters most is everyone together, and not wearing them out.", good: (f) => `The ${f}s celebrated together, and the guest of honor never got worn out.`, bad: (f) => `The ${f}s' milestone celebration was stressful. Too spread out, too much travel.` },
+  graduation: { label: 'Graduation trip', moment: { wdw: ['max-parks', 'thrills'], uor: ['max-parks', 'coasters'] }, reveal: () => "Our oldest just graduated. Last big trip before college. They want to go hard every day.", good: () => 'The graduate went all out and called it the best trip of their life.', bad: () => 'The graduation trip felt like a regular vacation. The graduate was let down.' },
+  'fresh-start': { label: 'A fresh start', moment: { wdw: ['cheap', 'rest'], uor: ['cheap', 'rest'] }, reveal: () => "It's been a hard year. We need a break that doesn't add money stress, and some real rest.", good: (f) => `The ${f}s finally exhaled. A restful trip that didn't break the bank.`, bad: (f) => `The trip added stress for the ${f}s instead of taking it away.` },
+  surprise: { label: 'A surprise for the kids', moment: { wdw: ['arrive-early', 'castle'], uor: ['arrive-early', 'minions'] }, reveal: () => "The kids have NO idea. We tell them at the airport! We want to land early and go straight to the big reveal.", good: () => 'The surprise worked. The kids screamed when they figured it out.', bad: () => 'The surprise fizzled. The big reveal never really landed.' },
+  birthday: { label: 'A birthday', moment: { wdw: ['castle'], uor: ['nintendo'] }, reveal: () => "It's a birthday trip! The birthday wish is the one thing that has to happen.", good: () => 'The birthday wish came true. Cake, candles, the works.', bad: () => 'The birthday wish never happened. That one hurt.' },
+  'bucket-list': { label: 'A bucket-list trip', moment: { wdw: ['castle', 'comfort'], uor: ['potter', 'comfort'] }, reveal: () => "This has been on my bucket list forever. I want to see the big thing, and I want to travel in comfort to get there.", good: () => 'Bucket list: checked. A dream come true, done in comfort.', bad: () => "It wasn't the bucket-list trip they pictured." },
+};
+
+// ---------- Family clashes ----------
+/** Two people who want opposite things. You can't fully please both. */
+export interface Clash { a: string; b: string; wa: WantId; wb: WantId; }
+export const OPPOSITES: [WantId, WantId][] = [['cheap', 'luxury'], ['rest', 'max-parks'], ['cheap', 'express'], ['cheap', 'comfort'], ['cheap', 'big-room']];
+
 export type Voice = 'cheery' | 'blunt' | 'anxious' | 'fancy';
-export interface Member { id: string; name: string; age: number; color: string; wants: { id: WantId; w: 1 | 2 }[]; }
-export interface ClientResult { stars: number; happiness: Record<string, number>; avg: number; commission: number; tip: number; quote: string; quoteBy: string; prestige: number; total: number; }
+export interface Member { id: string; name: string; age: number; color: string; wants: { id: WantId; w: 1 | 2 }[]; note?: string; }
+export interface ClientResult { stars: number; happiness: Record<string, number>; avg: number; commission: number; tip: number; quote: string; quoteBy: string; prestige: number; total: number; comingBack?: boolean; referral?: boolean; }
 export interface Client {
   id: string;
   destination?: Dest;
@@ -73,6 +124,13 @@ export interface Client {
   tripId: string | null;
   result: ClientResult | null;
   vip: boolean;
+  persona: Persona;
+  story: Story | null;
+  clash: Clash | null;
+  /** Set when this family has booked with you before. */
+  returning: { fromId: string; stars: number; visits: number } | null;
+  /** Family name of the client who sent them. */
+  referredBy: string | null;
 }
 
 // ---------- Seeded randomness ----------
@@ -93,11 +151,11 @@ const ADULT = ['Maria', 'James', 'Aisha', 'David', 'Lena', 'Marcus', 'Priya', 'T
 const KID = ['Mia', 'Leo', 'Ava', 'Noah', 'Zoe', 'Eli', 'Ivy', 'Max', 'Luna', 'Sam', 'Ruby', 'Jack', 'Nora', 'Theo', 'Isla', 'Kai'];
 const SENIOR = ['Ruth', 'Walter', 'Gloria', 'Frank', 'Esther', 'Harold', 'June', 'Bernard'];
 
-const POOLS: Record<Dest, { kid: WantId[]; teen: WantId[]; adult: WantId[]; senior: WantId[] }> = {
+export const POOLS: Record<Dest, { kid: WantId[]; teen: WantId[]; adult: WantId[]; senior: WantId[] }> = {
   wdw: {
-    kid: ['castle', 'animals', 'pool', 'castle', 'starwars'],
-    teen: ['starwars', 'max-parks', 'pool', 'epcot-food'],
-    adult: ['cheap', 'luxury', 'walkless', 'epcot-food', 'nonstop', 'no-early', 'arrive-early', 'comfort', 'big-room', 'together', 'rest', 'castle'],
+    kid: ['castle', 'animals', 'pool', 'castle', 'starwars', 'pixar', 'splash'],
+    teen: ['starwars', 'max-parks', 'pool', 'epcot-food', 'thrills', 'thrills', 'pixar'],
+    adult: ['cheap', 'luxury', 'walkless', 'epcot-food', 'nonstop', 'no-early', 'arrive-early', 'comfort', 'big-room', 'together', 'rest', 'castle', 'thrills'],
     senior: ['walkless', 'rest', 'comfort', 'luxury', 'epcot-food', 'together'],
   },
   uor: {
@@ -108,7 +166,7 @@ const POOLS: Record<Dest, { kid: WantId[]; teen: WantId[]; adult: WantId[]; seni
   },
 };
 
-function wantsFor(r: () => number, age: number, n: number, dest: Dest): Member['wants'] {
+export function wantsFor(r: () => number, age: number, n: number, dest: Dest): Member['wants'] {
   const P = POOLS[dest];
   const pool = age < 7 ? [...P.kid, 'rest' as WantId] : age < 13 ? P.kid : age < 20 ? P.teen : age >= 65 ? P.senior : P.adult;
   const out: Member['wants'] = [];
@@ -119,17 +177,22 @@ function wantsFor(r: () => number, age: number, n: number, dest: Dest): Member['
   return out;
 }
 
-type Template = { key: string; label: string; ages: number[]; minPrestige: number; vip?: boolean; nights: [number, number] };
+type Template = { key: string; label: string; ages: number[]; minPrestige: number; vip?: boolean; nights: [number, number]; stories: (StoryId | null)[] };
 const TEMPLATES: Template[] = [
-  { key: 'couple', label: 'a couple', ages: [31, 30], minPrestige: 0, nights: [3, 5] },
-  { key: 'young', label: 'a young family', ages: [34, 33, 6, 4], minPrestige: 0, nights: [4, 6] },
-  { key: 'family', label: 'a family', ages: [42, 40, 12, 9], minPrestige: 0, nights: [4, 6] },
-  { key: 'friends', label: 'a group of friends', ages: [24, 25, 23], minPrestige: 0, nights: [3, 4] },
-  { key: 'teens', label: 'a family with teens', ages: [47, 45, 16, 14], minPrestige: 300, nights: [5, 6] },
-  { key: 'multigen', label: 'three generations', ages: [70, 68, 41, 39, 10, 7], minPrestige: 900, nights: [5, 7] },
-  { key: 'honeymoon', label: 'honeymooners', ages: [29, 28], minPrestige: 300, nights: [5, 7] },
-  { key: 'reunion', label: 'a big family reunion', ages: [66, 64, 38, 36, 35, 12, 9, 6], minPrestige: 2000, nights: [5, 7] },
-  { key: 'vip', label: 'VIP clients', ages: [52, 49, 15], minPrestige: 2000, vip: true, nights: [5, 7] },
+  { key: 'couple', label: 'a couple', ages: [31, 30], minPrestige: 0, nights: [3, 5], stories: ['anniversary', 'proposal', 'fresh-start', null, null] },
+  { key: 'solo', label: 'a solo traveler', ages: [29], minPrestige: 0, nights: [2, 4], stories: ['bucket-list', 'fresh-start', 'birthday', null] },
+  { key: 'young', label: 'a young family', ages: [34, 33, 6, 4], minPrestige: 0, nights: [4, 6], stories: ['first-visit', 'surprise', null] },
+  { key: 'family', label: 'a family', ages: [42, 40, 12, 9], minPrestige: 0, nights: [4, 6], stories: ['first-visit', 'surprise', 'birthday', null, null] },
+  { key: 'single', label: 'a single parent and kids', ages: [38, 9, 6], minPrestige: 0, nights: [3, 5], stories: ['fresh-start', 'first-visit', 'surprise', null] },
+  { key: 'friends', label: 'a group of friends', ages: [24, 25, 23], minPrestige: 0, nights: [3, 4], stories: ['birthday', null, null] },
+  { key: 'girls', label: 'an adults-only girls trip', ages: [33, 34, 32, 35], minPrestige: 300, nights: [3, 4], stories: ['birthday', 'fresh-start', null] },
+  { key: 'teens', label: 'a family with teens', ages: [47, 45, 16, 14], minPrestige: 300, nights: [5, 6], stories: ['graduation', null] },
+  { key: 'access', label: 'a family with a wheelchair user', ages: [45, 43, 14, 11], minPrestige: 300, nights: [4, 6], stories: ['first-visit', 'bucket-list', null] },
+  { key: 'honeymoon', label: 'honeymooners', ages: [29, 28], minPrestige: 300, nights: [5, 7], stories: ['honeymoon'] },
+  { key: 'grandparents', label: 'grandparents bringing the grandkids', ages: [67, 65, 10, 8], minPrestige: 900, nights: [4, 6], stories: ['bucket-list', 'first-visit', 'milestone'] },
+  { key: 'multigen', label: 'three generations', ages: [70, 68, 41, 39, 10, 7], minPrestige: 900, nights: [5, 7], stories: ['milestone', 'milestone', null] },
+  { key: 'reunion', label: 'a big family reunion', ages: [66, 64, 38, 36, 35, 12, 9, 6], minPrestige: 2000, nights: [5, 7], stories: ['milestone', null] },
+  { key: 'vip', label: 'VIP clients', ages: [52, 49, 15], minPrestige: 2000, vip: true, nights: [5, 7], stories: ['anniversary', null] },
 ];
 
 const HOOKS: Record<string, string[]> = {
@@ -142,6 +205,11 @@ const HOOKS: Record<string, string[]> = {
   honeymoon: ['We just got married!', 'Honeymoon. Make it magical.'],
   reunion: ['The whole family. All of us. Good luck.', 'Family reunion: 8 people, 8 opinions.'],
   vip: ['Money is not the issue. Perfection is.', 'We were told you are the best. Show us.'],
+  solo: ['Just me this time, and I am treating myself.', 'Solo trip! Nobody to argue with.'],
+  single: ["Just me and my two. I want to make this one count.", "It's my first time doing a big trip on my own with the kids."],
+  girls: ['Girls trip. No kids, no husbands.', 'Four best friends, one long weekend.'],
+  access: ['We need a trip that works for all of us.', "Getting around is the hard part for us. Help!"],
+  grandparents: ['We are taking the grandkids. Their parents get a break!', 'Grandparents in charge. What could go wrong?'],
 };
 
 const INTRO: Record<Voice, (lead: string, hook: string, line: string) => string> = {
@@ -171,7 +239,41 @@ export function tripDateFrom(gameDay: string, offset: number) {
   return d;
 }
 
-export function generateClient(seed: string, gameDay: string, prestige: number, reputation: number, upgrades: string[], avoid: string[] = [], dests: Dest[] = ['wdw']): Client {
+/** Give two people opposite wants. Returns the clash, or null if this family gets along. */
+export function addClash(r: () => number, members: Member[], dest: Dest, chance = 0.65): Clash | null {
+  const eligible = members.filter((m) => m.age >= 12);
+  if (eligible.length < 2 || r() > chance) return null;
+  const pairs = OPPOSITES.filter(([a, b]) => dest === 'uor' || (a !== 'express' && b !== 'express'));
+  const [wa, wb] = pick(r, pairs);
+  const A = pick(r, eligible);
+  const B = pick(r, eligible.filter((m) => m.id !== A.id));
+  const give = (m: Member, want: WantId, avoid: WantId) => {
+    m.wants = m.wants.filter((w) => w.id !== avoid);
+    if (m.wants.some((w) => w.id === want)) return;
+    if (m.wants.length >= 3) m.wants[m.wants.length - 1] = { id: want, w: 1 };
+    else m.wants.push({ id: want, w: m.wants.length === 0 ? 2 : 1 });
+    if (m.wants.length && !m.wants.some((w) => w.w === 2)) m.wants[0] = { ...m.wants[0], w: 2 };
+  };
+  give(A, wa, wb);
+  give(B, wb, wa);
+  return { a: A.id, b: B.id, wa, wb };
+}
+
+export function pickPersona(r: () => number, voice: Voice, vip: boolean, members: Member[], bias: Temper | null = null): Persona {
+  const roll = r();
+  let temper: Temper = vip ? 'picky' : roll < 0.32 ? 'easygoing' : roll < 0.8 ? 'normal' : 'picky';
+  if (!vip && voice === 'fancy' && r() < 0.25) temper = 'picky';
+  if (bias) temper = bias;
+  const cheap = members.some((m) => m.wants.some((w) => w.id === 'cheap'));
+  const lens: Lens = cheap && r() < 0.2 ? 'value' : pick(r, ['value', 'magic', 'comfort', 'smooth'] as Lens[]);
+  return { temper, lens };
+}
+
+export const storyFor = (id: StoryId | null, dest: Dest): Story | null => (id ? { id, moment: STORIES[id].moment[dest] } : null);
+
+export interface GenOpts { avoid?: string[]; dests?: Dest[]; temper?: Temper | null; referredBy?: string | null; }
+
+export function generateClient(seed: string, gameDay: string, prestige: number, reputation: number, upgrades: string[], avoid: string[] = [], dests: Dest[] = ['wdw'], opts: GenOpts = {}): Client {
   const r = rng(seed);
   const destination: Dest = dests[Math.floor(r() * dests.length)];
   const options = TEMPLATES.filter((t) => t.minPrestige <= prestige);
@@ -190,6 +292,16 @@ export function generateClient(seed: string, gameDay: string, prestige: number, 
     const age = Math.max(1, base + Math.round((r() - 0.5) * (base < 18 ? 4 : 10)));
     return { id: `m${i}`, name: nameFor(age), age, color: COLORS[i % COLORS.length], wants: wantsFor(r, age, i < 2 ? 2 + (r() < 0.4 ? 1 : 0) : 1 + (r() < 0.5 ? 1 : 0), destination) };
   });
+  // A wheelchair user: getting around easily is a must for them.
+  let accessLine = '';
+  if (t.key === 'access') {
+    const m = members[r() < 0.5 ? 2 : 0];
+    m.note = 'Uses a wheelchair';
+    m.wants = [{ id: 'walkless' as WantId, w: 2 as const }, ...m.wants.filter((w) => w.id !== 'walkless').map((w) => ({ ...w, w: 1 as const }))].slice(0, 3);
+    accessLine = m.id === 'm0' ? ' I use a wheelchair, so getting around easily really matters.' : ` ${m.name} uses a wheelchair, so getting around easily really matters.`;
+  }
+  const clash = addClash(r, members, destination);
+  const story = storyFor(pick(r, t.stories), destination);
   const homes = ORIGINS.filter((o) => o.code !== 'LOCAL');
   const homeCity = r() < 0.12 ? 'LOCAL' : pick(r, homes).code;
   const nights = t.nights[0] + Math.floor(r() * (t.nights[1] - t.nights[0] + 1));
@@ -198,23 +310,31 @@ export function generateClient(seed: string, gameDay: string, prestige: number, 
   const tier = t.vip ? 2 : wantsLux ? (r() < 0.5 ? 2 : 1) : r() < 0.55 ? 0 : 1;
   const repFactor = 0.9 + Math.min(5, Math.max(0, reputation)) * 0.03;
   const mkt = upgrades.includes('marketing') ? 1.12 : 1;
-  const budget = Math.round((estimateCost(members.map((m) => m.age), nights, homeCity, tier, destination) * (0.88 + r() * 0.3) * repFactor * mkt) / 50) * 50;
+  // About a quarter of clients have a tight budget: they can't have everything.
+  const spread = r() < 0.25 ? 0.74 + r() * 0.12 : 0.88 + r() * 0.3;
+  const budget = Math.round((estimateCost(members.map((m) => m.age), nights, homeCity, tier, destination) * spread * repFactor * mkt) / 50) * 50;
   const voice = pick(r, ['cheery', 'blunt', 'anxious', 'fancy'] as Voice[]);
+  const persona = pickPersona(r, voice, !!t.vip, members, opts.temper ?? null);
   const hook = pick(r, HOOKS[t.key]);
   const lead = members[0];
   const other = members[1] ?? lead;
   const first = other.wants[0];
-  const days = 3 + Math.floor(r() * 3) + (upgrades.includes('assistant') ? 2 : 0);
+  const days = 3 + Math.floor(r() * 3) + (upgrades.includes('assistant') ? 2 : 0) + (opts.referredBy ? 2 : 0);
   const from = `${homeCity === 'LOCAL' ? 'driving in from nearby' : `flying from ${originBy(homeCity).city}`}, headed to ${destination === 'uor' ? 'Universal Orlando' : 'Disney World'}`;
+  const special = story && r() < 0.5 ? (members.length === 1 ? ' It is a special trip for me.' : ' It is a special trip for us.') : '';
+  const ref = opts.referredBy ? `The ${opts.referredBy}s told us you're the one to call! ` : '';
   return {
     id: `c-${seed}`, destination, featured: null, family, hook, voice, homeCity, checkIn, nights, budget, softBudget: r() < 0.35, members,
-    intro: INTRO[voice](`${lead.name} ${family}`, hook, `We're ${t.label}, ${members.length} of us, ${from}. ${WANTS[first.id].line(other.name)}`),
+    intro: INTRO[voice](`${lead.name} ${family}`, ref + hook, `${members.length === 1 ? `I'm ${t.label}, ${from}.` : `We're ${t.label}, ${members.length} of us, ${from}.`}${accessLine}${special} ${members.length === 1 ? `The one thing I really want: ${WANTS[first.id].label.toLowerCase()}.` : WANTS[first.id].line(other.name)}`),
     arrived: gameDay, deadline: addDays(gameDay, days), status: 'inbox', asked: [], chat: [], revealed: [`${other.id}:${first.id}`], tripId: null, result: null, vip: !!t.vip,
+    persona, story, clash, returning: null, referredBy: opts.referredBy ?? null,
   };
 }
 
 // ---------- Seasons ----------
-export interface Season { id: string; name: string; start: string; end: string; featured: (Omit<Client, 'status' | 'asked' | 'tripId' | 'result' | 'revealed' | 'deadline' | 'chat'> & { reveal: string[]; replyDays: number })[]; }
+type FeaturedDef = Omit<Client, 'status' | 'asked' | 'tripId' | 'result' | 'revealed' | 'deadline' | 'chat' | 'persona' | 'story' | 'clash' | 'returning' | 'referredBy'>
+  & { reveal: string[]; replyDays: number; persona: Persona; story?: StoryId; clash?: Clash };
+export interface Season { id: string; name: string; start: string; end: string; featured: FeaturedDef[]; }
 
 const M = (id: string, name: string, age: number, color: string, wants: Member['wants']): Member => ({ id, name, age, color, wants });
 
@@ -225,56 +345,65 @@ export const SEASONS: Season[] = [
       {
         id: 'f-hendersons', destination: 'wdw', featured: 'y1-spring', family: 'Henderson', voice: 'cheery', vip: false, hook: 'Our first ever Disney trip!', homeCity: 'ATL', checkIn: '2027-05-03', nights: 4, budget: 5600, softBudget: true, arrived: '2027-03-01', replyDays: 6,
         intro: "Hi! This is Dana Henderson. Our first ever Disney trip! It's me, my husband Mark, and our kids Ava (8) and Leo (5), flying from Atlanta. Ava has been talking about the castle nonstop.",
-        members: [M('m0', 'Dana', 39, '#EE7D6B', [{ id: 'cheap', w: 2 }, { id: 'together', w: 1 }]), M('m1', 'Mark', 41, '#4FB3BF', [{ id: 'walkless', w: 1 }, { id: 'starwars', w: 1 }]), M('m2', 'Ava', 8, '#F6C945', [{ id: 'castle', w: 2 }, { id: 'pool', w: 1 }]), M('m3', 'Leo', 5, '#B9A6E0', [{ id: 'rest', w: 2 }, { id: 'animals', w: 1 }])],
+        members: [M('m0', 'Dana', 39, '#EE7D6B', [{ id: 'cheap', w: 2 }, { id: 'together', w: 1 }]), M('m1', 'Mark', 41, '#4FB3BF', [{ id: 'luxury', w: 1 }, { id: 'starwars', w: 1 }]), M('m2', 'Ava', 8, '#F6C945', [{ id: 'castle', w: 2 }, { id: 'pool', w: 1 }]), M('m3', 'Leo', 5, '#B9A6E0', [{ id: 'rest', w: 2 }, { id: 'animals', w: 1 }])],
         reveal: ['m2:castle'],
+        persona: { temper: 'easygoing', lens: 'magic' }, story: 'first-visit', clash: { a: 'm0', b: 'm1', wa: 'cheap', wb: 'luxury' },
       },
       {
         id: 'f-riveras', destination: 'wdw', featured: 'y1-spring', family: 'Rivera', voice: 'blunt', vip: false, hook: 'Quick staycation.', homeCity: 'LOCAL', checkIn: '2027-04-16', nights: 2, budget: 1700, softBudget: false, arrived: '2027-03-08', replyDays: 4,
         intro: "Marco Rivera. We live 20 minutes away. Two nights, two parks, done. My wife Elena wants EPCOT.",
         members: [M('m0', 'Marco', 33, '#C8642B', [{ id: 'cheap', w: 2 }, { id: 'max-parks', w: 1 }]), M('m1', 'Elena', 32, '#E889B5', [{ id: 'epcot-food', w: 2 }, { id: 'pool', w: 1 }])],
         reveal: ['m1:epcot-food'],
+        persona: { temper: 'normal', lens: 'value' },
       },
       {
         id: 'f-priya-sam', destination: 'wdw', featured: 'y1-spring', family: 'Shah', voice: 'fancy', vip: false, hook: 'We just got married.', homeCity: 'BOS', checkIn: '2027-06-14', nights: 6, budget: 11500, softBudget: true, arrived: '2027-03-22', replyDays: 5,
         intro: "Good afternoon, Priya Shah speaking. My husband Sam and I just got married. We'd like our honeymoon to feel special. I've always wanted to stay somewhere truly nice.",
         members: [M('m0', 'Priya', 29, '#E889B5', [{ id: 'luxury', w: 2 }, { id: 'epcot-food', w: 1 }, { id: 'no-early', w: 1 }]), M('m1', 'Sam', 31, '#5FB7D4', [{ id: 'starwars', w: 2 }, { id: 'nonstop', w: 1 }, { id: 'comfort', w: 1 }])],
         reveal: ['m0:luxury'],
+        persona: { temper: 'picky', lens: 'comfort' }, story: 'honeymoon',
       },
       {
         id: 'f-bakers', destination: 'wdw', featured: 'y1-spring', family: 'Baker', voice: 'anxious', vip: false, hook: 'We booked way too late.', homeCity: 'PHL', checkIn: '2027-04-05', nights: 5, budget: 8800, softBudget: false, arrived: '2027-04-02', replyDays: 3,
         intro: "Hi, um, it's Jess Baker. We booked way too late for spring break. Five of us from Philly. I really need us all in one room or I'll lose my mind.",
-        members: [M('m0', 'Jess', 42, '#8FB78A', [{ id: 'together', w: 2 }, { id: 'cheap', w: 1 }]), M('m1', 'Tom', 44, '#4FB3BF', [{ id: 'arrive-early', w: 1 }, { id: 'walkless', w: 1 }]), M('m2', 'Max', 14, '#C8642B', [{ id: 'max-parks', w: 2 }, { id: 'starwars', w: 1 }]), M('m3', 'Lily', 11, '#F6C945', [{ id: 'pool', w: 1 }, { id: 'castle', w: 1 }]), M('m4', 'Ben', 7, '#B9A6E0', [{ id: 'animals', w: 2 }])],
+        members: [M('m0', 'Jess', 42, '#8FB78A', [{ id: 'together', w: 2 }, { id: 'cheap', w: 1 }]), M('m1', 'Tom', 44, '#4FB3BF', [{ id: 'arrive-early', w: 1 }, { id: 'walkless', w: 1 }]), M('m2', 'Max', 14, '#C8642B', [{ id: 'max-parks', w: 2 }, { id: 'starwars', w: 1 }]), M('m3', 'Lily', 11, '#F6C945', [{ id: 'pool', w: 1 }, { id: 'castle', w: 1 }]), M('m4', 'Ben', 7, '#B9A6E0', [{ id: 'animals', w: 2 }, { id: 'rest', w: 1 }])],
         reveal: ['m0:together'],
+        persona: { temper: 'normal', lens: 'smooth' }, clash: { a: 'm2', b: 'm4', wa: 'max-parks', wb: 'rest' },
       },
       {
         id: 'f-okafors', destination: 'wdw', featured: 'y1-spring', family: 'Okafor', voice: 'cheery', vip: false, hook: "Grandma Ada's 80th!", homeCity: 'ORD', checkIn: '2027-07-12', nights: 5, budget: 16000, softBudget: true, arrived: '2027-04-19', replyDays: 6,
         intro: "Hello! Ngozi Okafor here. It's my mother Ada's 80th, and seven of us are coming from Chicago. Mom can't walk very far anymore, so please keep that in mind!",
         members: [M('m0', 'Ada', 80, '#F6C945', [{ id: 'walkless', w: 2 }, { id: 'castle', w: 1 }, { id: 'comfort', w: 1 }]), M('m1', 'Ngozi', 50, '#EE7D6B', [{ id: 'together', w: 1 }, { id: 'epcot-food', w: 1 }]), M('m2', 'Chidi', 52, '#4FB3BF', [{ id: 'nonstop', w: 1 }, { id: 'cheap', w: 1 }]), M('m3', 'Tolu', 24, '#8FB78A', [{ id: 'starwars', w: 1 }]), M('m4', 'Kemi', 19, '#E889B5', [{ id: 'pool', w: 1 }]), M('m5', 'Obi', 9, '#C8642B', [{ id: 'animals', w: 1 }]), M('m6', 'Zara', 6, '#B9A6E0', [{ id: 'rest', w: 1 }, { id: 'castle', w: 1 }])],
         reveal: ['m0:walkless'],
+        persona: { temper: 'easygoing', lens: 'magic' }, story: 'milestone', clash: { a: 'm2', b: 'm0', wa: 'cheap', wb: 'comfort' },
       },
       {
         id: 'f-whitfields', destination: 'wdw', featured: 'y1-spring', family: 'Whitfield', voice: 'fancy', vip: true, hook: 'Only the best will do.', homeCity: 'LAX', checkIn: '2027-12-19', nights: 5, budget: 26000, softBudget: false, arrived: '2027-05-17', replyDays: 5,
         intro: "James Whitfield. My family wants a Christmas trip with the very best of everything. I'm told you're good. Prove it.",
         members: [M('m0', 'James', 48, '#5E6B8C', [{ id: 'comfort', w: 2 }, { id: 'luxury', w: 2 }]), M('m1', 'Claire', 46, '#E889B5', [{ id: 'walkless', w: 1 }, { id: 'no-early', w: 1 }]), M('m2', 'Olivia', 13, '#F6C945', [{ id: 'pool', w: 1 }, { id: 'max-parks', w: 1 }]), M('m3', 'Henry', 10, '#4FB3BF', [{ id: 'starwars', w: 2 }])],
         reveal: ['m0:luxury'],
+        persona: { temper: 'picky', lens: 'comfort' },
       },
       {
         id: 'f-kowalskis', destination: 'uor', featured: 'y1-spring', family: 'Kowalski', voice: 'cheery', vip: false, hook: 'We are Harry Potter superfans.', homeCity: 'DTW', checkIn: '2027-05-17', nights: 4, budget: 6200, softBudget: true, arrived: '2027-03-04', replyDays: 5,
         intro: "Hi!! Anna Kowalski here. My whole family is obsessed with Harry Potter. We want to ride the Hogwarts Express more than anything. Flying from Detroit with my husband Piotr and our kids Zosia (11) and Kuba (8).",
-        members: [M('m0', 'Anna', 40, '#B9A6E0', [{ id: 'potter', w: 2 }, { id: 'cheap', w: 1 }]), M('m1', 'Piotr', 42, '#4FB3BF', [{ id: 'coasters', w: 1 }, { id: 'walkless', w: 1 }]), M('m2', 'Zosia', 11, '#E889B5', [{ id: 'potter', w: 2 }, { id: 'nintendo', w: 1 }]), M('m3', 'Kuba', 8, '#F6C945', [{ id: 'minions', w: 1 }, { id: 'volcano', w: 1 }])],
+        members: [M('m0', 'Anna', 40, '#B9A6E0', [{ id: 'potter', w: 2 }, { id: 'cheap', w: 1 }]), M('m1', 'Piotr', 42, '#4FB3BF', [{ id: 'coasters', w: 1 }, { id: 'express', w: 1 }]), M('m2', 'Zosia', 11, '#E889B5', [{ id: 'potter', w: 2 }, { id: 'nintendo', w: 1 }]), M('m3', 'Kuba', 8, '#F6C945', [{ id: 'minions', w: 1 }, { id: 'volcano', w: 1 }])],
         reveal: ['m0:potter'],
+        persona: { temper: 'easygoing', lens: 'magic' }, story: 'first-visit', clash: { a: 'm0', b: 'm1', wa: 'cheap', wb: 'express' },
       },
       {
         id: 'f-coaster-crew', destination: 'uor', featured: 'y1-spring', family: 'Jackson', voice: 'blunt', vip: false, hook: 'Coaster weekend. No waiting.', homeCity: 'CLT', checkIn: '2027-04-23', nights: 3, budget: 3600, softBudget: false, arrived: '2027-03-29', replyDays: 4,
         intro: "Devon Jackson. Three of us, all coaster nerds, flying in from Charlotte for a long weekend. We hate lines.",
         members: [M('m0', 'Devon', 27, '#C8642B', [{ id: 'coasters', w: 2 }, { id: 'express', w: 1 }]), M('m1', 'Marcus', 26, '#5E6B8C', [{ id: 'express', w: 2 }, { id: 'nonstop', w: 1 }]), M('m2', 'Tia', 25, '#8FB78A', [{ id: 'nintendo', w: 1 }, { id: 'cheap', w: 1 }])],
         reveal: ['m1:express'],
+        persona: { temper: 'picky', lens: 'smooth' }, clash: { a: 'm2', b: 'm1', wa: 'cheap', wb: 'express' },
       },
       {
         id: 'f-nintendo-bday', destination: 'uor', featured: 'y1-spring', family: 'Park', voice: 'anxious', vip: false, hook: "My son's 10th birthday. He only wants Mario.", homeCity: 'LOCAL', checkIn: '2027-06-08', nights: 2, budget: 2400, softBudget: true, arrived: '2027-05-03', replyDays: 5,
         intro: "Hi, it's Grace Park. We live in Orlando. My son Eli turns 10 and all he wants is Super Nintendo World. I'm worried about the crowds and the cost.",
         members: [M('m0', 'Grace', 38, '#E889B5', [{ id: 'cheap', w: 2 }, { id: 'walkless', w: 1 }]), M('m1', 'Eli', 10, '#F6C945', [{ id: 'nintendo', w: 2 }, { id: 'pool', w: 1 }]), M('m2', 'Hana', 6, '#5BA35A', [{ id: 'minions', w: 1 }, { id: 'rest', w: 1 }])],
         reveal: ['m1:nintendo'],
+        persona: { temper: 'normal', lens: 'value' }, story: 'birthday',
       },
     ],
   },
@@ -294,8 +423,8 @@ export function seasonLabel(day: string) {
 }
 
 export function featuredToClient(f: Season['featured'][number]): Client {
-  const { reveal, replyDays, ...rest } = f;
-  return { ...rest, status: 'inbox', asked: [], chat: [], revealed: reveal, tripId: null, result: null, deadline: addDays(f.arrived, replyDays) };
+  const { reveal, replyDays, story, clash, ...rest } = f;
+  return { ...rest, status: 'inbox', asked: [], chat: [], revealed: reveal, tripId: null, result: null, deadline: addDays(f.arrived, replyDays), story: storyFor(story ?? null, f.destination ?? 'wdw'), clash: clash ?? null, returning: null, referredBy: null };
 }
 
 export const PRESTIGE_TIERS = [
@@ -332,4 +461,14 @@ export function agencyCanBook(category: string, upgrades: string[]) {
   if (category === 'Partner') return upgrades.includes('partner-hotels');
   if (category === 'Signature Collection') return upgrades.includes('partner-uor-signature');
   return true;
+}
+
+/** Busy dates fill up. Client trips can't book a resort that's sold out for their stay. */
+export function isSoldOut(r: Resort, checkIn: string, nights: number, advanced: boolean) {
+  const busy: Record<string, number> = { holiday: 0.32, peak: 0.2, summer: 0.12, regular: 0.05, value: 0.02 };
+  const worst = Math.max(...nightsList(checkIn, nights).map((d) => busy[seasonOf(d)] ?? 0.05));
+  const hot = ['Deluxe', 'Deluxe Villa', 'Signature Collection'].includes(r.category) ? 1.4 : ['Value', 'Value Inn'].includes(r.category) ? 0.8 : 1;
+  // Decided per resort per check-in week, so nearby dates agree with each other.
+  const week = Math.floor(new Date(checkIn + 'T12:00:00').getTime() / (7 * 86400000));
+  return rng(`sold-${r.id}-${week}`)() < Math.min(0.5, worst * hot * (advanced ? 1.3 : 1));
 }

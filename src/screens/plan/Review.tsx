@@ -61,6 +61,9 @@ export function Review() {
   }, []);
 
   const missing = (!local && (!out || !ret)) || !resort || !room || !trip.ticket || !tr;
+  // Real budgets: a hard limit means they won't sign off on anything over it. Flexible budgets stretch about 15%.
+  const overBy = client ? c.total - client.budget : 0;
+  const refuse = !!client && !trip.done && overBy > (client.softBudget ? client.budget * 0.15 : 0);
   const sendToClient = () => {
     const res = submitClientTrip(trip);
     if (!res) return;
@@ -143,12 +146,17 @@ export function Review() {
           <div ref={btn} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
             <Pressable variant="soft" onClick={() => fix('plan-tickets')}><Icon name="back" size={18} />Back</Pressable>
             {client ? (
-              <Pressable disabled={missing || trip.done} sound="none" onClick={sendToClient} style={{ flex: 1 }}>{trip.done ? 'Trip sent' : `Send to the ${client.family}s`}</Pressable>
+              <Pressable disabled={missing || trip.done || refuse} sound="none" onClick={sendToClient} style={{ flex: 1 }}>{trip.done ? 'Trip sent' : `Send to the ${client.family}s`}</Pressable>
             ) : (
               <Pressable disabled={missing} sound="none" onClick={finish} style={{ flex: 1 }}>{trip.done ? (sc ? 'Submit again' : 'Celebrate again') : sc ? 'Submit to client' : 'Book this trip'}</Pressable>
             )}
           </div>
           {missing && <p className="muted" style={{ fontSize: 13 }}>Add the missing pieces to book.</p>}
+          {refuse && (
+            <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} style={{ fontSize: 13, fontWeight: 700, padding: '10px 12px', borderRadius: 14, background: 'var(--warn-bg)', color: 'var(--warn-ink)' }}>
+              {client!.softBudget ? `The ${client!.family}s can stretch a little, but not ${money(overBy)} over.` : `The ${client!.family}s said ${money(client!.budget)} is a hard limit.`} Trim {money(client!.softBudget ? overBy - client!.budget * 0.15 : overBy)} to send it.
+            </motion.p>
+          )}
           {client && !trip.done && <p className="muted" style={{ fontSize: 13 }}>Once you send it, there's no going back. The {client.family}s go on the trip and leave a review.</p>}
           {trip.done && <Pressable variant="ghost" onClick={() => (client ? openClient(client.id, 'agency-reel') : go(sc ? 'scenarios' : 'home', -1))}>{client ? 'See the trip report' : sc ? 'Back to scenarios' : 'Back home'}</Pressable>}
         </motion.section>

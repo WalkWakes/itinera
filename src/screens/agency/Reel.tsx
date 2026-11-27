@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSave, useStore, useTrips } from '../../state/store';
-import { evaluate } from '../../lib/agency';
-import { prestigeTier } from '../../data/agency';
+import { evaluate, reviewDrivers, knows, type ReelEvent } from '../../lib/agency';
+import { prestigeTier, TEMPER, LENS } from '../../data/agency';
 import { fmtDate, addDays } from '../../data/seasons';
 import { money } from '../../lib/cost';
 import { Pressable, Counter, Badge, spring, Icon } from '../../components/ui';
@@ -104,8 +104,12 @@ export function Reel() {
                 <AnimatePresence>
                   {items.map((e, i) => (
                     <motion.div key={i} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={spring}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 14, background: e.tone === 'good' ? 'var(--ok-bg)' : e.tone === 'bad' ? 'var(--warn-bg)' : 'var(--soft)', color: e.tone === 'good' ? 'var(--ok-ink)' : e.tone === 'bad' ? 'var(--warn-ink)' : 'var(--ink)' }}>
-                      <span style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>{e.text}</span>
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 14, background: e.tone === 'good' ? 'var(--ok-bg)' : e.tone === 'bad' ? 'var(--warn-bg)' : 'var(--soft)', color: e.tone === 'good' ? 'var(--ok-ink)' : e.tone === 'bad' ? 'var(--warn-ink)' : 'var(--ink)', boxShadow: e.kind === 'moment' ? 'inset 0 0 0 2px var(--sun)' : undefined }}>
+                      <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <span style={{ fontWeight: 700, fontSize: 14 }}>{e.kind === 'moment' ? '★ ' : e.kind === 'clash' ? '⚡ ' : ''}{e.text}</span>
+                        {e.why && <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.8 }}>Why: {e.why}</span>}
+                        {e.hidden && e.tone === 'bad' && <span style={{ fontSize: 11, fontWeight: 800, opacity: 0.9 }}>You never found this out on the call.</span>}
+                      </span>
                       {e.delta !== 0 && <motion.span initial={{ scale: 2 }} animate={{ scale: 1 }} style={{ fontWeight: 800, fontSize: 13 }}>{e.delta > 0 ? '+' : ''}{e.delta}</motion.span>}
                     </motion.div>
                   ))}
@@ -129,7 +133,11 @@ export function Reel() {
             </div>
             <p style={{ fontSize: 18, fontWeight: 700, maxWidth: 640 }}>"{c.result.quote}"</p>
             <p className="muted">– {c.result.quoteBy} · family happiness {c.result.avg}/100</p>
+            <Drivers ev={ev} c={c} />
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {c.result.comingBack && <Badge tone="sun">They want to book with you again</Badge>}
+              {c.result.referral && <Badge tone="sky">They're telling their friends about you</Badge>}
+              {c.returning && <Badge tone="ok">Loyal client bonus +10%</Badge>}
               <Badge tone="ok">Commission {money(c.result.commission)}</Badge>
               {c.result.tip > 0 && <Badge tone="sun">Tip {money(c.result.tip)}</Badge>}
               <Badge tone={c.result.prestige >= 0 ? 'sky' : 'warn'}>{c.result.prestige >= 0 ? '+' : ''}{c.result.prestige} prestige</Badge>
@@ -142,5 +150,44 @@ export function Reel() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/** What decided this review: the biggest highs and lows, what you missed on the call, and who these people are. */
+function Drivers({ ev, c }: { ev: NonNullable<ReturnType<typeof evaluate>>; c: NonNullable<ReturnType<typeof useSave>['agency']['clients'][number]> }) {
+  const d = reviewDrivers(ev);
+  const k = knows(c);
+  const name = (e: ReelEvent) => e.who.length > 1 ? 'Everyone' : c.members.find((m) => m.id === e.who[0])?.name ?? '';
+  const Row = ({ e, i, good }: { e: ReelEvent; i: number; good: boolean }) => (
+    <motion.li initial={{ opacity: 0, x: good ? -14 : 14 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring, delay: 0.5 + i * 0.08 }}
+      style={{ listStyle: 'none', padding: '8px 10px', borderRadius: 12, background: good ? 'var(--ok-bg)' : 'var(--warn-bg)', color: good ? 'var(--ok-ink)' : 'var(--warn-ink)', textAlign: 'left' }}>
+      <p style={{ fontWeight: 800, fontSize: 13 }}>{e.delta > 0 ? '+' : ''}{e.delta}{e.who.length > 1 ? ' each' : ''} · {name(e)}</p>
+      <p style={{ fontSize: 12, fontWeight: 600 }}>{e.why ?? e.text}</p>
+    </motion.li>
+  );
+  const t = c.persona?.temper ?? 'normal';
+  const l = c.persona?.lens ?? 'magic';
+  return (
+    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ delay: 0.4 }} style={{ width: '100%', maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12, overflow: 'hidden' }}>
+      <p className="eyebrow">What drove this review</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+        <ul style={{ margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <p style={{ fontWeight: 800, fontSize: 14, textAlign: 'left' }}>What worked</p>
+          {d.best.length ? d.best.map((e, i) => <Row key={i} e={e} i={i} good />) : <p className="muted" style={{ fontSize: 13, textAlign: 'left' }}>Nothing really stood out.</p>}
+        </ul>
+        <ul style={{ margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <p style={{ fontWeight: 800, fontSize: 14, textAlign: 'left' }}>What hurt</p>
+          {d.worst.length ? d.worst.map((e, i) => <Row key={i} e={e} i={i} good={false} />) : <p className="muted" style={{ fontSize: 13, textAlign: 'left' }}>Nothing went wrong. Flawless.</p>}
+        </ul>
+      </div>
+      {d.blind.length > 0 && (
+        <p style={{ fontSize: 13, fontWeight: 700, padding: '8px 12px', borderRadius: 12, background: 'var(--soft)', textAlign: 'left' }}>
+          {d.blind.length} problem{d.blind.length > 1 ? 's' : ''} came from things you never asked about: {[...new Set(d.blind.map((e) => e.kind === 'moment' ? 'the occasion' : e.kind === 'clash' ? 'the family disagreement' : e.kind === 'budget' ? 'the budget' : name(e)))].join(', ')}. A different question on the call could have caught {d.blind.length > 1 ? 'them' : 'it'}.
+        </p>
+      )}
+      <p className="muted" style={{ fontSize: 13, textAlign: 'left' }}>
+        {k.persona ? '' : 'Something you didn\'t learn on the call: '}The {c.family}s are {TEMPER[t].label.toLowerCase()} and care most about {LENS[l].label.toLowerCase()}. {TEMPER[t].hint} {LENS[l].hint} Happiness {ev.avg}/100 · needed {ev.thresholds[0]} for 5 stars, {ev.thresholds[1]} for 4, {ev.thresholds[2]} for 3.
+      </p>
+    </motion.div>
   );
 }

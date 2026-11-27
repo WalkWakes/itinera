@@ -5,6 +5,7 @@ import { applyTheme } from './theme/themes';
 import { setAmbient, setMusicVolume, setSfxVolume, unlockAudio, play } from './audio/sound';
 import { FxLayer, Parallax } from './components/FxLayer';
 import { Coach } from './components/Coach';
+import { DebugPanel } from './components/DebugPanel';
 import { Icon, spring, Counter } from './components/ui';
 import { Title } from './screens/Title';
 import { Home } from './screens/Home';
@@ -146,6 +147,7 @@ export default function App() {
           </main>
           <FxLayer />
           <Coach />
+          {settings.debug && !onTitle && <DebugPanel />}
         </div>
       </LayoutGroup>
     </MotionConfig>

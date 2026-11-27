@@ -198,7 +198,7 @@ function Office() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                         <Family c={c} />
                         <div style={{ flex: 1, minWidth: 180 }}>
-                          <p style={{ fontWeight: 800, fontSize: 17 }}>The {c.family}s {c.featured && <Badge tone="sun">★ Featured</Badge>} {c.vip && <Badge tone="warn">VIP</Badge>}</p>
+                          <p style={{ fontWeight: 800, fontSize: 17 }}>The {c.family}s {c.featured && <Badge tone="sun">★ Featured</Badge>} {c.vip && <Badge tone="warn">VIP</Badge>} {c.returning && <Badge tone="sun">Returning · {'★'.repeat(c.returning.stars)} last time</Badge>} {c.referredBy && <Badge tone="sky">Sent by the {c.referredBy}s</Badge>}</p>
                           <p className="muted" style={{ fontSize: 13 }}>"{c.hook}"</p>
                         </div>
                         <motion.span animate={left <= 1 ? { scale: [1, 1.08, 1] } : {}} transition={{ repeat: Infinity, duration: 1 }}>

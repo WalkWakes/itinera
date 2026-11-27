@@ -4,7 +4,7 @@
 import type { Trip, SaveSlot, Settings, Guest, TicketPlan } from './store';
 import { normalizeAgency } from '../data/agencyState';
 
-export const SAVE_SCHEMA = 4;
+export const SAVE_SCHEMA = 5;
 
 /** What a brand-new Career starts with. */
 export const STARTING_UNLOCKS = ['resort:asmo', 'park:mk', 'tickets:2', 'origin:LOCAL', 'origin:ATL', 'resort:u-esd', 'park:usf'];
@@ -120,6 +120,7 @@ export function normalizeSettings(v: unknown): Settings {
     hints: bool(s.hints, true),
     toursSeen: arr(s.toursSeen, (x) => (typeof x === 'string' ? x : null)),
     fullscreen: bool(s.fullscreen, false),
+    debug: bool(s.debug, false),
     installedPacks: [...new Set(['wdw', 'uor', ...arr(s.installedPacks, (x) => (typeof x === 'string' ? x : null))])],
   } as Settings;
 }

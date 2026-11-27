@@ -1,6 +1,6 @@
 [package]
 name = "itinera"
-version = "0.4.0"
+version = "0.5.0"
 description = "Itinera - a cozy theme park vacation planning game"
 authors = ["Walker Wyatt"]
 edition = "2021"
