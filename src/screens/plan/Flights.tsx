@@ -76,7 +76,7 @@ export function Flights() {
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
           <Segmented id="cabin" value={trip.cabin} onChange={(v) => update({ cabin: v })}
             options={CABINS.map((c) => ({ value: c.id, label: c.name + (has(`cabin:${c.id}`) ? '' : ' (locked)'), disabled: !has(`cabin:${c.id}`) }))} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontWeight: 800, fontSize: 14 }}>Checked bags</span><Stepper label="bags" value={trip.bags} min={0} max={12} onChange={(b) => update({ bags: b })} /></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontWeight: 800, fontSize: 14 }}>Checked bags</span><Stepper label="bags" editable value={trip.bags} min={0} max={12} onChange={(b) => update({ bags: b })} /></div>
         </div>
       </motion.div>
       {career && !has('cabin:comfort') && <p className="muted" style={{ fontSize: 13 }}>Extra legroom and First unlock in the Career shop.</p>}

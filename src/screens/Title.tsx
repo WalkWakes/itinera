@@ -139,7 +139,7 @@ export function Title() {
             </motion.div>
           )}
         </AnimatePresence>
-        <p className="muted" style={{ fontSize: 12, textAlign: 'center', marginTop: 4 }}>v{APP_VERSION}</p>
+        <p className="muted" style={{ fontSize: 12, textAlign: 'center', marginTop: 4 }}>v{APP_VERSION} · Press F11 for fullscreen</p>
       </motion.div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties, type MouseEvent } from 'react';
 import { motion, useMotionValue, useSpring, useTransform, animate, type HTMLMotionProps } from 'motion/react';
 import { play } from '../audio/sound';
 import { useStore } from '../state/store';
@@ -145,11 +145,29 @@ export function Slider({ value, min, max, step = 1, onChange, label, disabled }:
   );
 }
 
-export function Stepper({ value, min, max, onChange, label, disabled }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string; disabled?: boolean }) {
+export function Stepper({ value, min, max, onChange, label, disabled, editable }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string; disabled?: boolean; editable?: boolean }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => { setText(String(value)); }, [value]);
+  const commit = (raw: string) => {
+    const n = parseInt(raw, 10);
+    if (Number.isNaN(n)) { setText(String(value)); return; }
+    const v = Math.max(min, Math.min(max, n));
+    setText(String(v));
+    if (v !== value) { play('tap'); onChange(v); }
+  };
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--soft)', borderRadius: 999, padding: 4 }} aria-label={label}>
-      <button aria-label={`Fewer ${label}`} disabled={disabled || value <= min} onClick={() => { play('tap'); onChange(value - 1); }} style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--card)', fontSize: 18, opacity: disabled || value <= min ? 0.4 : 1 }}>−</button>
-      <motion.span key={value} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{value}</motion.span>
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--soft)', borderRadius: 999, padding: 4 }} role="group" aria-label={label}>
+      <button aria-label={`Less ${label}`} disabled={disabled || value <= min} onClick={() => { play('tap'); onChange(value - 1); }} style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--card)', fontSize: 18, opacity: disabled || value <= min ? 0.4 : 1 }}>−</button>
+      {editable ? (
+        <input type="text" inputMode="numeric" aria-label={label} disabled={disabled} value={text}
+          onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, String(max).length))}
+          onBlur={(e) => commit(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+          onFocus={(e) => e.target.select()}
+          style={{ width: 46, textAlign: 'center', padding: '6px 4px', borderRadius: 12, fontWeight: 800, background: 'var(--card)' }} />
+      ) : (
+        <motion.span key={value} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{value}</motion.span>
+      )}
       <button aria-label={`More ${label}`} disabled={disabled || value >= max} onClick={() => { play('tap'); onChange(value + 1); }} style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--card)', fontSize: 18, opacity: disabled || value >= max ? 0.4 : 1 }}>+</button>
     </div>
   );

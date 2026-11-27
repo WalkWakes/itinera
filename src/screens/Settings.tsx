@@ -58,6 +58,7 @@ export function Settings() {
         <Row label="Ambient music" hint="Gentle generated melodies">
           <Segmented id="ambient" value={settings.ambient} options={AMBIENTS.map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => { setSettings({ ambient: v }); setAmbient(v); }} />
         </Row>
+        <Row label="Fullscreen" hint="Or press F11 any time. Esc leaves fullscreen."><Toggle label="Fullscreen" on={settings.fullscreen} onChange={(v) => setSettings({ fullscreen: v })} /></Row>
         <Row label="Reduce motion" hint="Turns off tilting, trails and big transitions"><Toggle label="Reduce motion" on={settings.reduceMotion} onChange={(v) => setSettings({ reduceMotion: v })} /></Row>
         <Row label="Dot's tips" hint="Speech bubbles with hints"><Toggle label="Dot's tips" on={settings.hints} onChange={(v) => setSettings({ hints: v })} /></Row>
         <Row label="Difficulty" hint="Advanced adds real booking windows and sell-outs (coming soon)">

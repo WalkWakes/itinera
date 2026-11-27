@@ -69,7 +69,7 @@ export function Setup() {
           </label>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontWeight: 800, fontSize: 14 }}>Nights</span>
-            <Stepper label="nights" disabled={locked} value={trip.nights} min={1} max={14} onChange={(n) => update({ nights: n, checkIn: trip.checkIn > addDays(MAX_DATE, -n) ? addDays(MAX_DATE, -n) : trip.checkIn })} />
+            <Stepper label="nights" editable disabled={locked} value={trip.nights} min={1} max={14} onChange={(n) => update({ nights: n, checkIn: trip.checkIn > addDays(MAX_DATE, -n) ? addDays(MAX_DATE, -n) : trip.checkIn })} />
           </div>
         </div>
         <motion.div key={season} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -110,7 +110,7 @@ export function Setup() {
                   <input aria-label="Guest name" value={g.name} onChange={(e) => setGuest(g.id, { name: e.target.value })} style={{ width: '100%', padding: '6px 10px', background: 'var(--card)' }} />
                   <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>{ageLabel(g.age)}</p>
                 </div>
-                <Stepper label="age" disabled={locked} value={g.age} min={0} max={99} onChange={(a) => setGuest(g.id, { age: a })} />
+                <Stepper label="age" editable disabled={locked} value={g.age} min={0} max={99} onChange={(a) => setGuest(g.id, { age: a })} />
                 <button aria-label={`Remove ${g.name}`} disabled={locked || trip.guests.length <= 1} onClick={() => { play('whoosh'); update({ guests: trip.guests.filter((x) => x.id !== g.id) }); }}
                   style={{ width: 36, height: 36, borderRadius: 99, opacity: locked || trip.guests.length <= 1 ? 0.3 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" size={16} /></button>
               </motion.li>

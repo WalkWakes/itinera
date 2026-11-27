@@ -69,6 +69,7 @@ export interface Settings {
   hints: boolean;
   toursSeen: string[];
   installedPacks: string[];
+  fullscreen: boolean;
 }
 
 interface State {

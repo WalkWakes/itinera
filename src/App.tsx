@@ -17,6 +17,7 @@ import { Tutorials } from './screens/Tutorials';
 import { Shop } from './screens/Shop';
 import { Scenarios } from './screens/Scenarios';
 import { PlanFlow } from './screens/plan/PlanFlow';
+import { setFullscreen } from './lib/fullscreen';
 
 const NAV: { id: ScreenId; label: string; icon: string; tour?: string }[] = [
   { id: 'home', label: 'Home', icon: 'home', tour: 'nav-home' },
@@ -99,6 +100,19 @@ export default function App() {
   useEffect(() => { setSfxVolume(settings.sfx); }, [settings.sfx]);
   useEffect(() => { setMusicVolume(settings.music); }, [settings.music]);
   useEffect(() => { document.documentElement.classList.toggle('reduce-motion', settings.reduceMotion); }, [settings.reduceMotion]);
+  useEffect(() => { void setFullscreen(settings.fullscreen); }, [settings.fullscreen]);
+  useEffect(() => {
+    // F11 toggles fullscreen; Escape leaves it.
+    const onKey = (e: KeyboardEvent) => {
+      const fs = useStore.getState().settings.fullscreen;
+      if (e.key === 'F11') { e.preventDefault(); play('pop'); useStore.getState().setSettings({ fullscreen: !fs }); }
+      else if (e.key === 'Escape' && fs && !useStore.getState().tour) useStore.getState().setSettings({ fullscreen: false });
+    };
+    const onChange = () => { if (!document.fullscreenElement && useStore.getState().settings.fullscreen && !('__TAURI_INTERNALS__' in window)) useStore.getState().setSettings({ fullscreen: false }); };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => { window.removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onChange); };
+  }, []);
   useEffect(() => {
     const start = () => { unlockAudio(); setAmbient(useStore.getState().settings.ambient); window.removeEventListener('pointerdown', start); };
     window.addEventListener('pointerdown', start);

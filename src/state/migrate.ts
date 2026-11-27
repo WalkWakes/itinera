@@ -114,6 +114,7 @@ export function normalizeSettings(v: unknown): Settings {
     difficulty: s.difficulty === 'advanced' ? 'advanced' : 'basic',
     hints: bool(s.hints, true),
     toursSeen: arr(s.toursSeen, (x) => (typeof x === 'string' ? x : null)),
+    fullscreen: bool(s.fullscreen, false),
     installedPacks: [...new Set(['wdw', ...arr(s.installedPacks, (x) => (typeof x === 'string' ? x : null))])],
   } as Settings;
 }
