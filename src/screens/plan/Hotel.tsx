@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useStore, useTrip, useSave } from '../../state/store';
 import { RESORTS, CATEGORIES, RESORT_META, PARK_PINS, quoteStay, travelMinutes, resortById, type Category, type Resort } from '../../data/resorts';
 import { unlockById } from '../../data/unlocks';
+import { agencyCanBook } from '../../data/agency';
 import { rise, stagger, PriceSource, Badge, Pressable, spring, Icon } from '../../components/ui';
 import { useFirstTimeTour } from '../../components/Coach';
 import { money, roomsNeeded } from '../../lib/cost';
@@ -232,7 +233,8 @@ export function Hotel() {
             {list.map((r, i) => {
               const m = RESORT_META[r.id];
               const q = quoteStay(r, r.rooms[0], trip.checkIn, trip.nights);
-              const unlocked = has(`resort:${r.id}`);
+              const forClient = trip.kind === 'client';
+              const unlocked = forClient ? agencyCanBook(r.category, save.agency.upgrades) : has(`resort:${r.id}`);
               const isOpen = openId === r.id && unlocked;
               const sel = trip.resortId === r.id;
               const inCompare = compare.includes(r.id);
@@ -279,7 +281,7 @@ export function Hotel() {
                         {unlocked ? (
                           <Pressable variant={isOpen ? 'dark' : 'primary'} style={{ padding: '9px 16px', fontSize: 14 }} onClick={() => setOpenId(isOpen ? null : r.id)}>{isOpen ? 'Hide rooms' : sel ? 'Change room' : 'See rooms'}</Pressable>
                         ) : (
-                          <Pressable variant="sun" style={{ padding: '9px 16px', fontSize: 14 }} onClick={() => go('shop', 1)}>Locked · {unlockById(`resort:${r.id}`)?.cost} pts in shop</Pressable>
+                          <Pressable variant="sun" style={{ padding: '9px 16px', fontSize: 14 }} onClick={() => go(forClient ? 'agency' : 'shop', 1)}>{forClient ? `Needs a ${r.category === 'Partner' ? 'partner hotel' : r.category} partnership` : `Locked · ${unlockById(`resort:${r.id}`)?.cost} pts in shop`}</Pressable>
                         )}
                         <motion.button data-tour={i === 0 ? 'resort-compare' : undefined} whileTap={{ scale: 0.9 }} onClick={() => toggleCompare(r.id)} aria-pressed={inCompare}
                           className="chip" style={{ background: inCompare ? 'var(--ink)' : 'var(--soft)', color: inCompare ? 'var(--bg)' : 'var(--ink)' }}>

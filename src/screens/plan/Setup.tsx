@@ -19,7 +19,7 @@ export function Setup() {
   const season = seasonOf(trip.checkIn);
   const today = new Date().toISOString().slice(0, 10);
   const { career, has } = useCareer();
-  const locked = trip.kind === 'scenario';
+  const locked = trip.kind === 'scenario' || trip.kind === 'client';
 
   useEffect(() => {
     if (season === 'holiday') dot('worried', 'Holiday season! Expect the highest prices and biggest crowds of the year.');

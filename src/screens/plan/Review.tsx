@@ -11,6 +11,7 @@ import { unlockById } from '../../data/unlocks';
 import { Pressable, Counter, Badge, Icon, spring } from '../../components/ui';
 import { Stars } from '../Scenarios';
 import { bookTrip } from '../../lib/progress';
+import { submitClientTrip, clientById } from '../../lib/agency';
 import { dot, useFx } from '../../lib/fx';
 import { play } from '../../audio/sound';
 import { STEPS } from './PlanFlow';
@@ -37,7 +38,8 @@ function Line({ i, label, detail, amount, missing, onFix }: { i: number; label: 
 
 export function Review() {
   const trip = useTrip()!;
-  const { go } = useStore();
+  const { go, openClient } = useStore();
+  const client = trip.kind === 'client' ? clientById(trip.clientId) : null;
   const saved = useStore((s) => s.activeSaveId !== null);
   const c = costOf(trip);
   const { out, ret } = tripFlights(trip);
@@ -59,6 +61,12 @@ export function Review() {
   }, []);
 
   const missing = (!local && (!out || !ret)) || !resort || !room || !trip.ticket || !tr;
+  const sendToClient = () => {
+    const res = submitClientTrip(trip);
+    if (!res) return;
+    play('whoosh');
+    openClient(trip.clientId, 'agency-reel');
+  };
   const finish = () => {
     const r = btn.current?.getBoundingClientRect();
     const fx = useFx.getState();
@@ -134,10 +142,15 @@ export function Review() {
           {trip.budget !== null && <Badge tone={over ? 'warn' : 'ok'}>{over ? `${money(c.total - trip.budget)} over your ${money(trip.budget)} budget` : `${money(trip.budget - c.total)} under budget`}</Badge>}
           <div ref={btn} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
             <Pressable variant="soft" onClick={() => fix('plan-tickets')}><Icon name="back" size={18} />Back</Pressable>
-            <Pressable disabled={missing} sound="none" onClick={finish} style={{ flex: 1 }}>{trip.done ? (sc ? 'Submit again' : 'Celebrate again') : sc ? 'Submit to client' : 'Book this trip'}</Pressable>
+            {client ? (
+              <Pressable disabled={missing || trip.done} sound="none" onClick={sendToClient} style={{ flex: 1 }}>{trip.done ? 'Trip sent' : `Send to the ${client.family}s`}</Pressable>
+            ) : (
+              <Pressable disabled={missing} sound="none" onClick={finish} style={{ flex: 1 }}>{trip.done ? (sc ? 'Submit again' : 'Celebrate again') : sc ? 'Submit to client' : 'Book this trip'}</Pressable>
+            )}
           </div>
           {missing && <p className="muted" style={{ fontSize: 13 }}>Add the missing pieces to book.</p>}
-          {trip.done && <Pressable variant="ghost" onClick={() => go(sc ? 'scenarios' : 'home', -1)}>{sc ? 'Back to scenarios' : 'Back home'}</Pressable>}
+          {client && !trip.done && <p className="muted" style={{ fontSize: 13 }}>Once you send it, there's no going back. The {client.family}s go on the trip and leave a review.</p>}
+          {trip.done && <Pressable variant="ghost" onClick={() => (client ? openClient(client.id, 'agency-reel') : go(sc ? 'scenarios' : 'home', -1))}>{client ? 'See the trip report' : sc ? 'Back to scenarios' : 'Back home'}</Pressable>}
         </motion.section>
       </div>
     </div>

@@ -21,6 +21,16 @@ export const TOURS: Tour[] = [
     ],
   },
   {
+    id: 'agency', name: 'Running your agency', desc: 'Clients, the calendar, reviews and upgrades.', screen: 'agency',
+    steps: [
+      { text: 'This is your agency! Clients call in, you plan their trips, and they review you.', mood: 'excited' },
+      { target: 'agency-inbox', text: 'New clients land here. Call them before their reply window runs out, or they go elsewhere.' },
+      { target: 'agency-calendar', text: 'Each click of Next day moves the calendar. Featured clients show up on set days with a star.' },
+      { target: 'agency-upgrades', text: 'Spend your commission on upgrades, like partnerships that let you book fancier resorts.' },
+      { text: "On a call you only get a few questions. Some wants stay hidden unless you ask the right thing. Good luck!", mood: 'curious' },
+    ],
+  },
+  {
     id: 'planning', name: 'Planning a trip', desc: 'The budget bar, booking steps and how picks work.', screen: 'plan-setup', needsTrip: true,
     steps: [
       { text: 'This is your trip planner. Set dates and your travel party here first.', mood: 'curious' },

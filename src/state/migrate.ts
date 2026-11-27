@@ -2,8 +2,9 @@
 // Rules: never delete unknown fields (a newer version may have written them), fill anything missing with a
 // default, and convert old shapes to new ones. Bump SAVE_SCHEMA when the shape changes and add a step below.
 import type { Trip, SaveSlot, Settings, Guest, TicketPlan } from './store';
+import { normalizeAgency } from '../data/agencyState';
 
-export const SAVE_SCHEMA = 2;
+export const SAVE_SCHEMA = 3;
 
 /** What a brand-new Career starts with. */
 export const STARTING_UNLOCKS = ['resort:asmo', 'park:mk', 'tickets:2', 'origin:LOCAL', 'origin:ATL'];
@@ -42,7 +43,7 @@ export function normalizeTrip(v: unknown): Trip {
   const t = obj(v);
   const checkIn = str(t.checkIn, '2027-03-08');
   const oldMode = str(t.mode, '');
-  const kind = (['sandbox', 'career', 'scenario'].includes(str(t.kind, '')) ? t.kind : oldMode === 'scenario' ? 'scenario' : 'sandbox') as Trip['kind'];
+  const kind = (['sandbox', 'career', 'scenario', 'client'].includes(str(t.kind, '')) ? t.kind : oldMode === 'scenario' ? 'scenario' : 'sandbox') as Trip['kind'];
   const guests = arr(t.guests, normalizeGuest);
   return {
     ...t,
@@ -52,6 +53,7 @@ export function normalizeTrip(v: unknown): Trip {
     updatedAt: num(t.updatedAt, Date.now()),
     kind,
     scenarioId: typeof t.scenarioId === 'string' ? t.scenarioId : null,
+    clientId: typeof t.clientId === 'string' ? t.clientId : null,
     destination: str(t.destination, 'wdw'),
     depth: t.depth === 'simulation' ? 'simulation' : 'overview',
     homeCity: str(t.homeCity, 'ATL'),
@@ -92,6 +94,7 @@ export function normalizeSave(v: unknown): SaveSlot {
     unlocks: [...new Set([...STARTING_UNLOCKS, ...unlocks])],
     achievements: arr(s.achievements, (x) => (typeof x === 'string' ? x : null)),
     scenarioStars: obj(s.scenarioStars) as Record<string, number>,
+    agency: normalizeAgency(s.agency),
     stats: {
       ...stats,
       tripsBooked: num(stats.tripsBooked, 0),

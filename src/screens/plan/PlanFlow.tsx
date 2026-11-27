@@ -6,6 +6,7 @@ import { useFirstTimeTour } from '../../components/Coach';
 import { fmtDate } from '../../data/seasons';
 import { scenarioById, contextOf } from '../../data/scenarios';
 import { play } from '../../audio/sound';
+import { ClientNotes } from './ClientNotes';
 import { Setup } from './Setup';
 import { Flights } from './Flights';
 import { Transport } from './Transport';
@@ -78,7 +79,7 @@ function Goals() {
   );
 }
 
-const KIND_LABEL = { sandbox: 'Free plan · Sandbox', career: 'Free plan · Career', scenario: 'Scenario' } as const;
+const KIND_LABEL = { sandbox: 'Free plan · Sandbox', career: 'Free plan · Career', scenario: 'Scenario', client: 'Client trip' } as const;
 
 export function PlanFlow() {
   const { screen, go, dir } = useStore();
@@ -100,7 +101,7 @@ export function PlanFlow() {
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: '20px 24px 0', gap: 14 }}>
       <motion.header layoutId="mode-free" className="card" transition={spring}
         style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 18, padding: '16px 22px' }}>
-        <Pressable variant="soft" aria-label="Back home" style={{ padding: 12 }} onClick={() => go(trip.kind === 'scenario' ? 'scenarios' : 'home', -1)}><Icon name="back" /></Pressable>
+        <Pressable variant="soft" aria-label="Back home" style={{ padding: 12 }} onClick={() => go(trip.kind === 'scenario' ? 'scenarios' : trip.kind === 'client' ? 'agency' : 'home', -1)}><Icon name="back" /></Pressable>
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           <p className="eyebrow" style={{ color: 'var(--primary-deep)' }}>{KIND_LABEL[trip.kind]} · Walt Disney World</p>
           <h1 style={{ fontSize: 26, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{trip.name} · {fmtDate(trip.checkIn)} – {fmtDate(checkOut(trip), { month: 'short', day: 'numeric', year: 'numeric' })}</h1>
@@ -108,7 +109,7 @@ export function PlanFlow() {
         <BudgetBar />
       </motion.header>
 
-      <Goals />
+      {trip.kind === 'client' ? <ClientNotes /> : <Goals />}
 
       <nav aria-label="Booking steps" data-tour="steps">
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>

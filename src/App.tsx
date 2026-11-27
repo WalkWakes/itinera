@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AnimatePresence, LayoutGroup, motion, MotionConfig, type Variants } from 'motion/react';
-import { useStore, useSave, type ScreenId } from './state/store';
+import { useStore, useSave, useTrip, type ScreenId } from './state/store';
 import { applyTheme } from './theme/themes';
 import { setAmbient, setMusicVolume, setSfxVolume, unlockAudio, play } from './audio/sound';
 import { FxLayer, Parallax } from './components/FxLayer';
@@ -16,12 +16,15 @@ import { Achievements } from './screens/Achievements';
 import { Tutorials } from './screens/Tutorials';
 import { Shop } from './screens/Shop';
 import { Scenarios } from './screens/Scenarios';
+import { Agency } from './screens/agency/Agency';
+import { Chat } from './screens/agency/Chat';
+import { Reel } from './screens/agency/Reel';
 import { PlanFlow } from './screens/plan/PlanFlow';
 import { setFullscreen } from './lib/fullscreen';
 
 const NAV: { id: ScreenId; label: string; icon: string; tour?: string }[] = [
   { id: 'home', label: 'Home', icon: 'home', tour: 'nav-home' },
-  { id: 'scenarios', label: 'Scenarios', icon: 'users', tour: 'nav-scenarios' },
+  { id: 'agency', label: 'My agency', icon: 'users', tour: 'nav-agency' },
   { id: 'shop', label: 'Career shop', icon: 'sparkle', tour: 'nav-shop' },
   { id: 'rank', label: 'Agent rank', icon: 'rank' },
   { id: 'achievements', label: 'Achievements', icon: 'star' },
@@ -40,7 +43,9 @@ function Sidebar() {
   const { screen, go } = useStore();
   const save = useSave();
   const saved = useStore((s) => s.activeSaveId !== null);
-  const activeId = screen.startsWith('plan') ? 'home' : screen;
+  const trip = useTrip();
+  const clientTrip = screen.startsWith('plan') && trip?.kind === 'client';
+  const activeId = screen.startsWith('agency') || clientTrip ? 'agency' : screen.startsWith('plan') ? 'home' : screen;
   return (
     <motion.nav aria-label="Main" className="card"
       initial={{ x: -60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -60, opacity: 0 }} transition={{ ...spring, delay: 0.05 }}
@@ -89,6 +94,9 @@ function CurrentScreen({ id }: { id: ScreenId }) {
     case 'tutorials': return <Tutorials />;
     case 'shop': return <Shop />;
     case 'scenarios': return <Scenarios />;
+    case 'agency': return <Agency />;
+    case 'agency-chat': return <Chat />;
+    case 'agency-reel': return <Reel />;
     default: return <PlanFlow />;
   }
 }

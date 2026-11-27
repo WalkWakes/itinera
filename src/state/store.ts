@@ -4,10 +4,12 @@ import type { ThemeId } from '../theme/themes';
 import type { AmbientId } from '../audio/sound';
 import type { CabinId } from '../data/travel';
 import type { ParkId } from '../data/tickets';
+import type { AgencyState } from '../data/agencyState';
 import { normalizeSave, normalizeSettings, normalizeTrip, SAVE_SCHEMA, STARTING_UNLOCKS } from './migrate';
 
 export type ScreenId =
   | 'title' | 'home' | 'settings' | 'library' | 'rank' | 'achievements' | 'tutorials' | 'shop' | 'scenarios' | 'coming-soon'
+  | 'agency' | 'agency-chat' | 'agency-reel'
   | 'plan-setup' | 'plan-flights' | 'plan-transport' | 'plan-hotel' | 'plan-tickets' | 'plan-review';
 
 export interface Guest { id: string; name: string; age: number; }
@@ -19,8 +21,9 @@ export interface Trip {
   name: string;
   createdAt: number;
   updatedAt: number;
-  kind: 'sandbox' | 'career' | 'scenario';
+  kind: 'sandbox' | 'career' | 'scenario' | 'client';
   scenarioId: string | null;
+  clientId: string | null;
   destination: string;
   depth: 'overview' | 'simulation';
   homeCity: string;     // origin airport code, or 'LOCAL' to drive in
@@ -57,6 +60,7 @@ export interface SaveSlot {
   achievements: string[];
   scenarioStars: Record<string, number>;
   stats: SaveStats;
+  agency: AgencyState;
 }
 
 export interface Settings {
@@ -82,6 +86,7 @@ interface State {
   currentTripId: string | null;
   comingSoon: string;
   tour: string | null;
+  clientId: string | null;
   setSettings: (p: Partial<Settings>) => void;
   go: (s: ScreenId, dir?: 1 | -1) => void;
   createSave: (name: string) => string;
@@ -97,6 +102,7 @@ interface State {
   patchSave: (fn: (s: SaveSlot) => Partial<SaveSlot>) => void;
   showComingSoon: (what: string) => void;
   startTour: (id: string | null) => void;
+  openClient: (id: string | null, screen?: ScreenId) => void;
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -138,6 +144,7 @@ export const useStore = create<State>()(
         currentTripId: null,
         comingSoon: '',
         tour: null,
+        clientId: null,
         setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
         go: (screen, dir = 1) => set({ screen, dir }),
         createSave: (name) => {
@@ -180,6 +187,7 @@ export const useStore = create<State>()(
         patchSave: (fn) => set((s) => writeActive(s, (x) => ({ ...x, ...fn(x) }))),
         showComingSoon: (what) => set({ comingSoon: what, screen: 'coming-soon', dir: 1 }),
         startTour: (id) => set({ tour: id }),
+        openClient: (id, screen) => set((s) => ({ clientId: id, screen: screen ?? s.screen, dir: 1 })),
       };
     },
     {

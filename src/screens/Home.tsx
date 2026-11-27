@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStore, useTrips, useSave } from '../state/store';
 import { useFirstTimeTour } from '../components/Coach';
-import { SCENARIOS } from '../data/scenarios';
+import { prestigeTier } from '../data/agency';
 import { dot } from '../lib/fx';
 import { rankOf } from '../lib/rank';
 import { checkForUpdate, installUpdate, APP_VERSION, type UpdateState } from '../lib/updater';
@@ -81,9 +81,8 @@ export function Home() {
   const { go, newTrip, openTrip, deleteTrip } = useStore();
   const saved = useStore((s) => s.activeSaveId !== null);
   const save = useSave();
-  const trips = useTrips();
+  const trips = useTrips().filter((t) => t.kind !== 'client');
   const r = rankOf(save.xp);
-  const stars = Object.values(save.scenarioStars).reduce((a, b) => a + b, 0);
   useFirstTimeTour('welcome');
 
   useEffect(() => {
@@ -137,14 +136,12 @@ export function Home() {
           </TiltCard>
         </motion.div>
         <motion.div variants={rise} data-tour="scenario-card">
-          <TiltCard ariaLabel="Open scenarios" onClick={() => go('scenarios', 1)} style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minHeight: 250 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}><Badge tone="warn">SCENARIOS</Badge><span className="muted" style={{ fontSize: 13, fontWeight: 800 }}>{stars} / {SCENARIOS.length * 3} stars</span></div>
-            <h2 style={{ fontSize: 30 }}>Plan for a client</h2>
-            <p className="muted" style={{ fontSize: 15 }}>Families with budgets and wish lists. Hit their goals to earn stars, XP, Travel Points and unlocks.</p>
-            <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
-              {SCENARIOS.map((sc) => (
-                <motion.span key={sc.id} whileHover={{ y: -4 }} title={sc.title} style={{ flex: 1, height: 10, borderRadius: 99, background: save.scenarioStars[sc.id] ? sc.hue : 'var(--soft)' }} />
-              ))}
+          <TiltCard ariaLabel="Open my agency" onClick={() => go('agency', 1)} style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minHeight: 250 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><Badge tone="warn">MY AGENCY</Badge><span className="muted" style={{ fontSize: 13, fontWeight: 800 }}>{save.agency.started ? prestigeTier(save.agency.prestige).name : 'Not open yet'}</span></div>
+            <h2 style={{ fontSize: 30 }}>{save.agency.started ? save.agency.name : 'Open a travel agency'}</h2>
+            <p className="muted" style={{ fontSize: 15 }}>{save.agency.started ? `${fmtDate(save.agency.day, { weekday: 'long', month: 'short', day: 'numeric' })} · ${save.agency.clients.filter((c) => c.status === 'inbox').length} clients waiting · ${money(save.agency.funds)}` : 'Talk with clients, plan their trips, earn tips and prestige, and grow your agency.'}</p>
+            <div style={{ display: 'flex', gap: 8, marginTop: 'auto', alignItems: 'center' }}>
+              {save.agency.reviews.length ? <><span style={{ color: 'var(--sun)', fontSize: 20 }}>{'★'.repeat(Math.round(save.agency.reviews.slice(-8).reduce((n, r) => n + r.stars, 0) / Math.min(8, save.agency.reviews.length)))}</span><span className="muted" style={{ fontSize: 13, fontWeight: 800 }}>{save.agency.reviews.length} reviews</span></> : <span className="chip">Start in Year 1 · Spring</span>}
             </div>
           </TiltCard>
         </motion.div>
