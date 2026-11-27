@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "packs": [
+    { "id": "uor", "name": "Universal Orlando", "region": "Orlando, FL", "blurb": "Universal Studios, Islands of Adventure, Epic Universe and Volcano Bay.", "sizeMb": 0.9, "hue": "#4F7F94", "status": "coming-soon", "eta": "Future update" },
+    { "id": "dcl", "name": "Disney Cruise Line", "region": "Port Canaveral and beyond", "blurb": "Ships, itineraries, stateroom categories and port adventures.", "sizeMb": 1.1, "hue": "#2C8C99", "status": "coming-soon", "eta": "Future update" },
+    { "id": "dlr", "name": "Disneyland Resort", "region": "Anaheim, CA", "blurb": "Disneyland Park, Disney California Adventure and Downtown Disney.", "sizeMb": 0.8, "hue": "#E889B5", "status": "coming-soon", "eta": "Future update" },
+    { "id": "ush", "name": "Universal Studios Hollywood", "region": "Los Angeles, CA", "blurb": "The theme park, Studio Tour and CityWalk.", "sizeMb": 0.5, "hue": "#C8642B", "status": "coming-soon", "eta": "Future update" }
+  ]
+}

@@ -34,6 +34,7 @@ export function Transport() {
                 onClick={disabled ? undefined : (e) => {
                   update({ transport: sel ? null : t.id });
                   if (!sel) { useFx.getState().fly(e.clientX, e.clientY, `+ ${money(price)}`, 'var(--coral)'); play('stamp'); }
+                  else { useFx.getState().fly(e.clientX, e.clientY, `− ${money(price)}`, 'var(--muted)'); play('whoosh'); }
                 }}
                 style={{ width: '100%', padding: 22, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 190, opacity: disabled ? 0.5 : 1 }}>
                 <motion.div animate={sel ? { x: [0, 8, 0] } : {}} transition={{ repeat: sel ? Infinity : 0, duration: 1.2 }}

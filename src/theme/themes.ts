@@ -1,4 +1,4 @@
-export type ThemeId = 'meadow' | 'seaside' | 'blossom' | 'harvest' | 'nightfall';
+export type ThemeId = 'meadow' | 'seaside' | 'blossom' | 'harvest' | 'nightfall' | 'deep-lagoon' | 'campfire' | 'starfall';
 
 export interface Theme {
   id: ThemeId;
@@ -50,6 +50,24 @@ export const THEMES: Theme[] = [
     vars: base({ bg: '#1E2440', dot: '#262D4E', card: '#2B3350', shadow: '#141A30', ink: '#FBF6E9', muted: '#C3C8DE',
       primary: '#F6C945', primaryDeep: '#C99E22', onPrimary: '#2B3350', sky: '#8E9BE8', sun: '#F6C945', coral: '#E889B5',
       soft: '#343D60', line: '#3B4570', warnBg: '#4A2E45', warnInk: '#FFD0D8', okBg: '#2D4A45', okInk: '#C8F0DA' }),
+  },
+  {
+    id: 'deep-lagoon', name: 'Deep Lagoon', blurb: 'Midnight water, glowing teal.', dark: true,
+    vars: base({ bg: '#0F2A2E', dot: '#16363B', card: '#173D42', shadow: '#081B1E', ink: '#E8F6F3', muted: '#A9CCC7',
+      primary: '#45C4B0', primaryDeep: '#2A8F80', onPrimary: '#0F2A2E', sky: '#6FC3E0', sun: '#F2C46D', coral: '#F08C6E',
+      soft: '#1F4A50', line: '#2A5A60', warnBg: '#4A2E2A', warnInk: '#FFD3C7', okBg: '#1F4A40', okInk: '#BDF0DE' }),
+  },
+  {
+    id: 'campfire', name: 'Campfire', blurb: 'Cozy embers and cocoa.', dark: true,
+    vars: base({ bg: '#231A15', dot: '#2E221B', card: '#33261E', shadow: '#150F0B', ink: '#F7EBDD', muted: '#CDB8A3',
+      primary: '#F08A3C', primaryDeep: '#B8601F', onPrimary: '#231A15', sky: '#7FB2C9', sun: '#F2C46D', coral: '#E8735F',
+      soft: '#433226', line: '#54402F', warnBg: '#4D2721', warnInk: '#FFD0C4', okBg: '#36402A', okInk: '#DCEBB8' }),
+  },
+  {
+    id: 'starfall', name: 'Starfall', blurb: 'Deep purple sky, pink sparkle.', dark: true,
+    vars: base({ bg: '#1D1530', dot: '#261C3D', card: '#2A2045', shadow: '#110C1E', ink: '#F4EEFF', muted: '#C4B8E2',
+      primary: '#C49BFF', primaryDeep: '#8E63D6', onPrimary: '#1D1530', sky: '#7FD3F0', sun: '#FFD36E', coral: '#FF8FB8',
+      soft: '#382B5A', line: '#46386B', warnBg: '#4A2440', warnInk: '#FFD0E6', okBg: '#25404A', okInk: '#C3EFF5' }),
   },
 ];
 

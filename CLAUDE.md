@@ -6,4 +6,5 @@
 - Dot (`src/components/Dot.tsx`) reacts to game state via `dot(mood, text)` from `src/lib/fx.ts`.
 - Use official Disney prices where published; tag modeled values `est`. Record sources in SOURCES.md.
 - Check before pushing: `npx tsc -p tsconfig.json && npx vite build`; `cd src-tauri && cargo check`.
-- Release: bump versions, add `release-notes/vX.Y.Z.md`, push tag `vX.Y.Z`.
+- Release: bump versions in package.json and src-tauri/Cargo.toml, add `release-notes/vX.Y.Z.md`, push to main. Walker pushes the tag `vX.Y.Z` (Claude's sandbox can't push tags).
+- Saves: every load/import goes through `src/state/migrate.ts`. Never remove fields; add defaults there and bump SAVE_SCHEMA when shapes change.

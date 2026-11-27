@@ -4,9 +4,7 @@ import { useStore } from '../state/store';
 import { Pressable, rise, stagger } from '../components/ui';
 import { dot } from '../lib/fx';
 
-const WHEN: Record<string, string> = {
-  'Scenario mode': 'v0.2', 'Travel Agent Rank': 'v0.2', Achievements: 'v0.2', Tutorials: 'v0.2',
-};
+const WHEN: Record<string, string> = { 'Full simulation': 'v0.3' };
 
 export function ComingSoon() {
   const { comingSoon, go } = useStore();

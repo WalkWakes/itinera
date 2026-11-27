@@ -127,30 +127,30 @@ export function Segmented<T extends string>({ value, options, onChange, id }: { 
   );
 }
 
-export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={() => { play(on ? 'tap' : 'pop'); onChange(!on); }}
-      style={{ width: 58, height: 34, borderRadius: 99, background: on ? 'var(--primary)' : 'var(--line)', padding: 4, display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start', transition: 'background .25s' }}>
+    <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => { play(on ? 'tap' : 'pop'); onChange(!on); }}
+      style={{ opacity: disabled ? 0.45 : 1, boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.55)', width: 58, height: 34, borderRadius: 99, background: on ? 'var(--primary)' : 'var(--line)', padding: 4, display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start', transition: 'background .25s' }}>
       <motion.span layout transition={spring} style={{ width: 26, height: 26, borderRadius: 99, background: '#fff', boxShadow: '0 2px 0 rgba(0,0,0,.15)' }} />
     </button>
   );
 }
 
-export function Slider({ value, min, max, step = 1, onChange, label }: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label: string }) {
+export function Slider({ value, min, max, step = 1, onChange, label, disabled }: { value: number; min: number; max: number; step?: number; onChange: (v: number) => void; label: string; disabled?: boolean }) {
   const pct = ((value - min) / (max - min)) * 100;
   return (
-    <input type="range" aria-label={label} min={min} max={max} step={step} value={value}
+    <input type="range" aria-label={label} disabled={disabled} min={min} max={max} step={step} value={value}
       onChange={(e) => { onChange(Number(e.target.value)); play('hover'); }}
       style={{ width: '100%', padding: 0, height: 12, appearance: 'none', borderRadius: 99, background: `linear-gradient(90deg, var(--primary) ${pct}%, var(--line) ${pct}%)`, accentColor: 'var(--primary)' }} />
   );
 }
 
-export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
+export function Stepper({ value, min, max, onChange, label, disabled }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string; disabled?: boolean }) {
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--soft)', borderRadius: 999, padding: 4 }} aria-label={label}>
-      <button aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => { play('tap'); onChange(value - 1); }} style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--card)', fontSize: 18, opacity: value <= min ? 0.4 : 1 }}>−</button>
+      <button aria-label={`Fewer ${label}`} disabled={disabled || value <= min} onClick={() => { play('tap'); onChange(value - 1); }} style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--card)', fontSize: 18, opacity: disabled || value <= min ? 0.4 : 1 }}>−</button>
       <motion.span key={value} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{value}</motion.span>
-      <button aria-label={`More ${label}`} disabled={value >= max} onClick={() => { play('tap'); onChange(value + 1); }} style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--card)', fontSize: 18, opacity: value >= max ? 0.4 : 1 }}>+</button>
+      <button aria-label={`More ${label}`} disabled={disabled || value >= max} onClick={() => { play('tap'); onChange(value + 1); }} style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--card)', fontSize: 18, opacity: disabled || value >= max ? 0.4 : 1 }}>+</button>
     </div>
   );
 }

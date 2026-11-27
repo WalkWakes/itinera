@@ -14,6 +14,11 @@ Every price in the game is tagged in the UI as **Disney rate** (published or rep
 
 ## Travel (src/data/travel.ts)
 - Flights, shuttles, rideshare and rental cars have no official price; fares are modeled by distance, season and airline.
+- Flights are priced one way. Cabin multipliers follow typical domestic leisure-route spreads: Basic about 0.8x Main, extra legroom about 1.4x, First about 3.4x (First includes 2 checked bags). Ultra-low-cost carriers charge for carry-ons and have no First class.
+
+## Tickets rules
+- Multi-day tickets must be used within a window from the first day: 2-day 4 days, 3-day 5, 4-day 7, 5-day 8, 6-day 9, 7-day 10, 8-day 11, 9-day 12, 10-day 14.
+- Park Hopper lets guests visit more than one park per day, with no time restriction.
 
 ## To do
 - Replace modeled values with Disney's full 2027 ticket and resort calendars as data packs.

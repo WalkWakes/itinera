@@ -1,20 +1,25 @@
 import { useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useStore, useTrip } from '../../state/store';
-import { costOf, findFlight, money, roomsNeeded } from '../../lib/cost';
+import { costOf, money, roomsNeeded, tripFlights, checkOut } from '../../lib/cost';
 import { resortById } from '../../data/resorts';
-import { TRANSPORT, CABINS } from '../../data/travel';
-import { fmtDate, addDays, seasonOf, SEASON_LABEL } from '../../data/seasons';
-import { Pressable, Counter, Badge, Icon } from '../../components/ui';
+import { TRANSPORT, cabinFor } from '../../data/travel';
+import { PARKS } from '../../data/tickets';
+import { fmtDate, seasonOf, SEASON_LABEL } from '../../data/seasons';
+import { scenarioById, contextOf } from '../../data/scenarios';
+import { unlockById } from '../../data/unlocks';
+import { Pressable, Counter, Badge, Icon, spring } from '../../components/ui';
+import { Stars } from '../Scenarios';
+import { bookTrip } from '../../lib/progress';
 import { dot, useFx } from '../../lib/fx';
 import { play } from '../../audio/sound';
 import { STEPS } from './PlanFlow';
 
 function Line({ i, label, detail, amount, missing, onFix }: { i: number; label: string; detail: string; amount: number; missing?: boolean; onFix: () => void }) {
   return (
-    <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.18, type: 'spring', stiffness: 300, damping: 24 }}
+    <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.16, type: 'spring', stiffness: 300, damping: 24 }}
       onAnimationComplete={() => play(missing ? 'tap' : 'stamp')}
-      style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 0', borderBottom: '2px dashed var(--line)', position: 'relative' }}>
+      style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 0', borderBottom: '2px dashed var(--line)' }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontWeight: 800 }}>{label}</p>
         <p className="muted" style={{ fontSize: 13 }}>{detail}</p>
@@ -22,86 +27,119 @@ function Line({ i, label, detail, amount, missing, onFix }: { i: number; label: 
       {missing ? (
         <button className="chip" onClick={onFix} style={{ background: 'var(--warn-bg)', color: 'var(--warn-ink)' }}>Add</button>
       ) : (
-        <motion.span initial={{ scale: 2.4, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -6, opacity: 1 }} transition={{ delay: 0.35 + i * 0.18, type: 'spring', stiffness: 500, damping: 18 }}
-          style={{ border: '2.5px solid var(--primary)', color: 'var(--primary-deep)', borderRadius: 10, padding: '2px 8px', fontSize: 11, fontWeight: 800, letterSpacing: '.1em' }}>BOOKED</motion.span>
+        <motion.span initial={{ scale: 2.4, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -6, opacity: 1 }} transition={{ delay: 0.35 + i * 0.16, type: 'spring', stiffness: 500, damping: 18 }}
+          style={{ border: '2.5px solid var(--primary)', color: 'var(--primary-deep)', borderRadius: 10, padding: '2px 8px', fontSize: 11, fontWeight: 800, letterSpacing: '.1em', flexShrink: 0 }}>BOOKED</motion.span>
       )}
-      <span className="display" style={{ fontSize: 20, minWidth: 100, textAlign: 'right' }}>{missing ? '—' : money(amount)}</span>
+      <span className="display" style={{ fontSize: 20, minWidth: 96, textAlign: 'right' }}>{missing ? '—' : money(amount)}</span>
     </motion.div>
   );
 }
 
 export function Review() {
   const trip = useTrip()!;
-  const { updateTrip, go, addXp } = useStore();
-  const save = useStore((s) => s.saves.find((x) => x.id === s.activeSaveId));
+  const { go } = useStore();
+  const saved = useStore((s) => s.activeSaveId !== null);
   const c = costOf(trip);
-  const f = findFlight(trip);
+  const { out, ret } = tripFlights(trip);
   const resort = resortById(trip.resortId);
   const room = resort?.rooms.find((r) => r.id === trip.roomId);
   const tr = TRANSPORT.find((x) => x.id === trip.transport);
   const local = trip.homeCity === 'LOCAL';
   const over = trip.budget !== null && c.total > trip.budget;
+  const sc = scenarioById(trip.scenarioId);
+  const ctx = contextOf(trip);
   const btn = useRef<HTMLDivElement>(null);
   const fix = (id: string) => go(STEPS.find((s) => s.id === id)!.id, -1);
 
   useEffect(() => {
+    if (trip.done) return;
     if (over) dot('worried', `We're ${money(c.total - (trip.budget ?? 0))} over budget. A cheaper resort or fewer park days would help.`);
     else dot('happy', 'Here is your whole trip. Looking good!');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const missing = (!local && !f) || !resort || !trip.ticket || !tr;
+  const missing = (!local && (!out || !ret)) || !resort || !room || !trip.ticket || !tr;
   const finish = () => {
     const r = btn.current?.getBoundingClientRect();
     const fx = useFx.getState();
     if (r) { fx.burst(r.left + r.width / 2, r.top); setTimeout(() => fx.burst(r.left + 40, r.top - 40), 180); setTimeout(() => fx.burst(r.right - 40, r.top - 20), 340); }
     play('success'); fx.hop();
-    const xp = 150 + (trip.budget !== null && !over ? 100 : 0);
-    if (!trip.done) addXp(xp);
-    updateTrip({ done: true });
-    dot('excited', save ? `Trip booked! +${xp} agent XP.` : 'Trip booked! Make a save to start earning XP.');
+    const res = bookTrip(trip);
+    if (sc && res.result) dot(res.result.stars === 3 ? 'excited' : 'happy', res.result.stars === 3 ? 'Three stars! The client is thrilled.' : `${res.result.stars} star${res.result.stars > 1 ? 's' : ''}. Replay anytime to do better!`);
+    else dot('excited', saved ? `Trip booked! +${res.xp} XP.` : 'Trip booked! Start a saved game to earn XP.');
   };
 
+  const flightDetail = (f: typeof out, label: string) => (f ? `${label}: ${f.airline.name} ${f.depart} → ${f.arrive} · ${cabinFor(f, trip.cabin)?.name ?? ''}` : `${label}: not picked`);
   const perPerson = c.total / Math.max(1, trip.guests.length);
+  const ticketDays = trip.ticket ? [...trip.ticket.dates].sort().map((d) => `${fmtDate(d, { weekday: 'short' })} ${PARKS.find((p) => p.id === trip.ticket!.parks[d])?.short ?? ''}`).join(' · ') : '';
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
-      <motion.section initial={{ y: 40, opacity: 0, rotate: -1 }} animate={{ y: 0, opacity: 1, rotate: 0 }} className="card" style={{ padding: '24px 28px', backgroundImage: 'radial-gradient(circle at 0 0, transparent 0)', position: 'relative' }}>
+      <motion.section initial={{ y: 40, opacity: 0, rotate: -1 }} animate={{ y: 0, opacity: 1, rotate: 0 }} className="card" style={{ padding: '24px 28px' }}>
         <p className="eyebrow">Itinerary</p>
         <h2 style={{ fontSize: 28 }}>{trip.name}</h2>
-        <p className="muted" style={{ fontSize: 14 }}>{fmtDate(trip.checkIn, { weekday: 'short', month: 'short', day: 'numeric' })} – {fmtDate(addDays(trip.checkIn, trip.nights), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · {trip.guests.length} guests · {SEASON_LABEL[seasonOf(trip.checkIn)]}</p>
+        <p className="muted" style={{ fontSize: 14 }}>{fmtDate(trip.checkIn, { weekday: 'short', month: 'short', day: 'numeric' })} – {fmtDate(checkOut(trip), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} · {trip.guests.length} guests · {SEASON_LABEL[seasonOf(trip.checkIn)]}</p>
         <div style={{ marginTop: 10 }}>
-          {!local && <Line i={0} label="Flights" detail={f ? `${f.airline.name} · ${CABINS.find((x) => x.id === trip.cabin)!.name} · ${trip.bags} bags · ${trip.homeCity} ⇄ ${trip.arriveAirport}` : 'Not picked yet'} amount={c.flights} missing={!f} onFix={() => fix('plan-flights')} />}
+          {!local && <Line i={0} label="Flights" detail={`${flightDetail(out, 'There')} | ${flightDetail(ret, 'Home')} · ${trip.bags} bags`} amount={c.flights} missing={!out || !ret} onFix={() => fix('plan-flights')} />}
           <Line i={1} label="Getting around" detail={tr ? tr.name : 'Not picked yet'} amount={c.transport} missing={!tr} onFix={() => fix('plan-transport')} />
-          <Line i={2} label="Resort" detail={resort && room ? `${resort.name} · ${room.name}${roomsNeeded(trip.guests.length, room.sleeps) > 1 ? ` × ${roomsNeeded(trip.guests.length, room.sleeps)}` : ''} · ${trip.nights} nights` : 'Not picked yet'} amount={c.hotel} missing={!resort} onFix={() => fix('plan-hotel')} />
-          <Line i={3} label="Tickets" detail={trip.ticket ? `${trip.ticket.days}-day${trip.ticket.hopper ? ' Park Hopper' : ''}${trip.ticket.waterPark ? ' + Water Park' : ''}` : 'Not picked yet'} amount={c.tickets} missing={!trip.ticket} onFix={() => fix('plan-tickets')} />
+          <Line i={2} label="Resort" detail={resort && room ? `${resort.name} · ${room.name}${roomsNeeded(trip.guests.length, room.sleeps) > 1 ? ` × ${roomsNeeded(trip.guests.length, room.sleeps)}` : ''} · ${trip.nights} nights` : 'Not picked yet'} amount={c.hotel} missing={!resort || !room} onFix={() => fix('plan-hotel')} />
+          <Line i={3} label="Tickets" detail={trip.ticket ? `${trip.ticket.dates.length}-day${trip.ticket.hopper ? ' Park Hopper' : ''}${trip.ticket.waterPark ? ' + Water Park' : ''} · ${ticketDays}` : 'Not picked yet'} amount={c.tickets} missing={!trip.ticket} onFix={() => fix('plan-tickets')} />
         </div>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16 }}>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16 }}>
           <span style={{ fontWeight: 800, fontSize: 18 }}>Trip total</span>
           <span className="display" style={{ fontSize: 40, color: over ? 'var(--coral)' : undefined }}><Counter value={c.total} format={(n) => money(n)} /></span>
         </motion.div>
-        <p className="muted" style={{ fontSize: 13, textAlign: 'right' }}>{money(perPerson)} per person · dining, Lightning Lane and souvenirs come in later updates</p>
+        <p className="muted" style={{ fontSize: 13, textAlign: 'right' }}>{money(perPerson)} per person · dining and Lightning Lane come in later updates</p>
       </motion.section>
 
-      <motion.section initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15 }} className="card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <h2 style={{ fontSize: 22 }}>How it adds up</h2>
-        {([['Resort', c.hotel, 'var(--sky)'], ['Tickets', c.tickets, 'var(--primary)'], ['Flights', c.flights, 'var(--sun)'], ['Getting around', c.transport, 'var(--coral)']] as const).map(([k, v, col], i) => (
-          <div key={k}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14 }}><span>{k}</span><span>{c.total ? Math.round((v / c.total) * 100) : 0}%</span></div>
-            <div style={{ height: 14, borderRadius: 99, background: 'var(--soft)', marginTop: 4, overflow: 'hidden' }}>
-              <motion.div initial={{ width: 0 }} animate={{ width: `${c.total ? (v / c.total) * 100 : 0}%` }} transition={{ delay: 0.4 + i * 0.12, type: 'spring', stiffness: 90, damping: 15 }} style={{ height: '100%', background: col, borderRadius: 99 }} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {sc && (
+          <motion.section initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ fontSize: 22 }}>Client goals</h2>
+              {trip.result && <Stars n={trip.result.stars} size={26} />}
             </div>
-          </div>
-        ))}
-        {trip.budget !== null && (
-          <Badge tone={over ? 'warn' : 'ok'}>{over ? `${money(c.total - trip.budget)} over your ${money(trip.budget)} budget` : `${money(trip.budget - c.total)} under budget`}</Badge>
+            {sc.objectives.map((o, i) => {
+              const ok = o.check(ctx);
+              return (
+                <motion.div key={o.id} initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.3 + i * 0.1 }} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <motion.span animate={ok ? { scale: [0.6, 1.2, 1] } : {}} style={{ width: 26, height: 26, borderRadius: 9, background: ok ? 'var(--primary)' : 'var(--soft)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{ok && <Icon name="check" size={16} />}</motion.span>
+                  <span style={{ fontWeight: 700, opacity: ok ? 1 : 0.7 }}>{o.label}</span>
+                </motion.div>
+              );
+            })}
+            <AnimatePresence>
+              {trip.result && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} style={{ overflow: 'hidden', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {trip.result.xp > 0 && <Badge tone="sun">+{trip.result.xp} XP</Badge>}
+                  {trip.result.points > 0 && <Badge tone="sky">+{trip.result.points} Travel Points</Badge>}
+                  {trip.result.unlocked.map((u) => <Badge key={u} tone="ok">Unlocked {unlockById(u)?.label ?? u}</Badge>)}
+                  {trip.result.xp === 0 && trip.result.points === 0 && <Badge>No new rewards: beat your best stars to earn more</Badge>}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.section>
         )}
-        <div ref={btn} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
-          <Pressable variant="soft" onClick={() => fix('plan-tickets')}><Icon name="back" size={18} />Back</Pressable>
-          <Pressable disabled={missing} sound="none" onClick={finish} style={{ flex: 1 }}>{trip.done ? 'Celebrate again' : 'Book this trip'}</Pressable>
-        </div>
-        {missing && <p className="muted" style={{ fontSize: 13 }}>Add the missing pieces to book.</p>}
-        {trip.done && <Pressable variant="ghost" onClick={() => go('home', -1)}>Back home</Pressable>}
-      </motion.section>
+
+        <motion.section initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15 }} className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h2 style={{ fontSize: 22 }}>How it adds up</h2>
+          {([['Resort', c.hotel, 'var(--sky)'], ['Tickets', c.tickets, 'var(--primary)'], ['Flights', c.flights, 'var(--sun)'], ['Getting around', c.transport, 'var(--coral)']] as const).map(([k, v, col], i) => (
+            <div key={k}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14 }}><span>{k}</span><span>{money(v)} · {c.total ? Math.round((v / c.total) * 100) : 0}%</span></div>
+              <div style={{ height: 12, borderRadius: 99, background: 'var(--soft)', marginTop: 4, overflow: 'hidden' }}>
+                <motion.div initial={{ width: 0 }} animate={{ width: `${c.total ? (v / c.total) * 100 : 0}%` }} transition={{ delay: 0.4 + i * 0.12, ...spring }} style={{ height: '100%', background: col, borderRadius: 99 }} />
+              </div>
+            </div>
+          ))}
+          {trip.budget !== null && <Badge tone={over ? 'warn' : 'ok'}>{over ? `${money(c.total - trip.budget)} over your ${money(trip.budget)} budget` : `${money(trip.budget - c.total)} under budget`}</Badge>}
+          <div ref={btn} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
+            <Pressable variant="soft" onClick={() => fix('plan-tickets')}><Icon name="back" size={18} />Back</Pressable>
+            <Pressable disabled={missing} sound="none" onClick={finish} style={{ flex: 1 }}>{trip.done ? (sc ? 'Submit again' : 'Celebrate again') : sc ? 'Submit to client' : 'Book this trip'}</Pressable>
+          </div>
+          {missing && <p className="muted" style={{ fontSize: 13 }}>Add the missing pieces to book.</p>}
+          {trip.done && <Pressable variant="ghost" onClick={() => go(sc ? 'scenarios' : 'home', -1)}>{sc ? 'Back to scenarios' : 'Back home'}</Pressable>}
+        </motion.section>
+      </div>
     </div>
   );
 }

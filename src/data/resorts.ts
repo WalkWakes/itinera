@@ -121,3 +121,67 @@ export function quoteStay(r: Resort, room: Room, checkIn: string, nights: number
 }
 
 export const resortById = (id: string | null) => RESORTS.find((r) => r.id === id) ?? null;
+
+// ---- Details for comparing resorts ----
+// x/y place each resort on Itinera's own stylized property map (0-100 grid, not an official map).
+// Room sizes are typical standard-room square footage. Scores (1-5) are Itinera's editorial ratings.
+export interface ResortMeta { sqft: number; theming: number; pool: number; dining: number; x: number; y: number; }
+export const RESORT_META: Record<string, ResortMeta> = {
+  asmo: { sqft: 260, theming: 3, pool: 2, dining: 1, x: 21, y: 87 },
+  asmu: { sqft: 260, theming: 3, pool: 2, dining: 1, x: 26, y: 89 },
+  assp: { sqft: 260, theming: 2, pool: 2, dining: 1, x: 23, y: 93 },
+  pop: { sqft: 260, theming: 3, pool: 2, dining: 2, x: 40, y: 72 },
+  aoa: { sqft: 260, theming: 4, pool: 4, dining: 2, x: 45, y: 75 },
+  cbr: { sqft: 314, theming: 3, pool: 4, dining: 3, x: 47, y: 58 },
+  cor: { sqft: 314, theming: 3, pool: 4, dining: 4, x: 26, y: 70 },
+  pofq: { sqft: 314, theming: 4, pool: 2, dining: 2, x: 79, y: 34 },
+  por: { sqft: 314, theming: 4, pool: 3, dining: 3, x: 74, y: 30 },
+  fwc: { sqft: 0, theming: 4, pool: 3, dining: 3, x: 40, y: 18 },
+  akl: { sqft: 344, theming: 5, pool: 4, dining: 5, x: 8, y: 74 },
+  bwi: { sqft: 371, theming: 4, pool: 3, dining: 4, x: 58, y: 52 },
+  bc: { sqft: 381, theming: 4, pool: 5, dining: 4, x: 54, y: 46 },
+  yc: { sqft: 381, theming: 4, pool: 5, dining: 4, x: 52, y: 44 },
+  con: { sqft: 394, theming: 3, pool: 3, dining: 5, x: 30, y: 18 },
+  gf: { sqft: 440, theming: 5, pool: 4, dining: 5, x: 14, y: 26 },
+  poly: { sqft: 415, theming: 5, pool: 4, dining: 4, x: 18, y: 34 },
+  wl: { sqft: 340, theming: 5, pool: 4, dining: 4, x: 33, y: 10 },
+  riv: { sqft: 436, theming: 5, pool: 3, dining: 5, x: 50, y: 56 },
+  blt: { sqft: 356, theming: 3, pool: 3, dining: 5, x: 32, y: 21 },
+  cc: { sqft: 356, theming: 5, pool: 4, dining: 4, x: 36, y: 9 },
+  kid: { sqft: 366, theming: 5, pool: 4, dining: 4, x: 6, y: 79 },
+  okw: { sqft: 376, theming: 3, pool: 3, dining: 2, x: 70, y: 38 },
+  ssr: { sqft: 355, theming: 3, pool: 3, dining: 2, x: 76, y: 48 },
+  pvb: { sqft: 447, theming: 5, pool: 4, dining: 4, x: 20, y: 37 },
+  swan: { sqft: 360, theming: 3, pool: 4, dining: 4, x: 52, y: 52 },
+  dolphin: { sqft: 360, theming: 3, pool: 5, dining: 5, x: 54, y: 56 },
+  fs: { sqft: 500, theming: 4, pool: 5, dining: 5, x: 42, y: 28 },
+  hbvp: { sqft: 340, theming: 2, pool: 3, dining: 3, x: 88, y: 42 },
+  drury: { sqft: 300, theming: 2, pool: 3, dining: 3, x: 90, y: 30 },
+  wynd: { sqft: 300, theming: 1, pool: 2, dining: 2, x: 86, y: 50 },
+};
+
+export const PARK_PINS: Record<'mk' | 'epcot' | 'dhs' | 'ak' | 'ds', { name: string; x: number; y: number; color: string }> = {
+  mk: { name: 'Magic Kingdom', x: 22, y: 16, color: '#E889B5' },
+  epcot: { name: 'EPCOT', x: 62, y: 46, color: '#4FB3BF' },
+  dhs: { name: 'Hollywood Studios', x: 52, y: 66, color: '#EE7D6B' },
+  ak: { name: 'Animal Kingdom', x: 14, y: 66, color: '#5BA35A' },
+  ds: { name: 'Disney Springs', x: 82, y: 40, color: '#F6C945' },
+};
+
+/** Rough door-to-gate minutes from a resort to a park, using distance and the fastest transport it has. */
+export function travelMinutes(r: Resort, park: 'mk' | 'epcot' | 'dhs' | 'ak') {
+  const m = RESORT_META[r.id];
+  const p = PARK_PINS[park];
+  if (!m) return 30;
+  const dist = Math.hypot(m.x - p.x, m.y - p.y);
+  let min = 10 + dist * 0.42;
+  const t = r.transport;
+  if (park === 'mk' && t.includes('Monorail')) min = Math.min(min, 10);
+  if (park === 'mk' && r.area === 'Magic Kingdom' && t.includes('Boat')) min = Math.min(min, 14);
+  if (park === 'mk' && (r.id === 'con' || r.id === 'blt')) min = 8;
+  if ((park === 'epcot' || park === 'dhs') && t.includes('Skyliner')) min = Math.min(min, 16);
+  if ((park === 'epcot' || park === 'dhs') && r.area === 'EPCOT' && t.includes('Walk')) min = Math.min(min, park === 'epcot' ? 10 : 18);
+  if (park === 'epcot' && t.includes('Monorail')) min = Math.max(min, 25);
+  if (t.includes('Shuttle') && !t.includes('Bus')) min += 8;
+  return Math.round(min);
+}

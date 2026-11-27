@@ -54,3 +54,20 @@ export function quoteTickets(startIso: string, days: number, hopper: boolean, wa
   const tax = Math.round(subtotal * TAX * 100) / 100;
   return { perAdult: adult, perChild: child, adults, children, infants, subtotal, tax, total: subtotal + tax, perDay: adult / days };
 }
+
+// Disney multi-day tickets must be used within a set number of days from the first day used.
+export const USE_WINDOW = [0, 1, 4, 5, 7, 8, 9, 10, 11, 12, 14];
+
+export function windowFor(days: number) { return USE_WINDOW[Math.min(days, 10)]; }
+
+export function spanDays(dates: string[]) {
+  if (dates.length < 2) return dates.length;
+  const a = new Date(dates[0] + 'T12:00:00').getTime();
+  const b = new Date(dates[dates.length - 1] + 'T12:00:00').getTime();
+  return Math.round((b - a) / 86400000) + 1;
+}
+
+export function quotePlan(dates: string[], hopper: boolean, waterPark: boolean, ages: number[]) {
+  const sorted = [...dates].sort();
+  return quoteTickets(sorted[0], Math.max(1, sorted.length), hopper, waterPark, ages);
+}

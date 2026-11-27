@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useStore, useTrips } from '../state/store';
+import { useStore, useTrips, useSave } from '../state/store';
+import { useFirstTimeTour } from '../components/Coach';
+import { SCENARIOS } from '../data/scenarios';
 import { dot } from '../lib/fx';
 import { rankOf } from '../lib/rank';
 import { checkForUpdate, installUpdate, APP_VERSION, type UpdateState } from '../lib/updater';
@@ -76,19 +78,23 @@ function UpdateCard() {
 }
 
 export function Home() {
-  const { go, newTrip, openTrip, deleteTrip, showComingSoon } = useStore();
-  const save = useStore((s) => s.saves.find((x) => x.id === s.activeSaveId));
+  const { go, newTrip, openTrip, deleteTrip } = useStore();
+  const saved = useStore((s) => s.activeSaveId !== null);
+  const save = useSave();
   const trips = useTrips();
-  const r = rankOf(save?.xp ?? 0);
+  const r = rankOf(save.xp);
+  const stars = Object.values(save.scenarioStars).reduce((a, b) => a + b, 0);
+  useFirstTimeTour('welcome');
 
   useEffect(() => {
     const h = new Date().getHours();
     if (h >= 22 || h < 5) dot('sleepy', "It's late! One more trip, then bed?");
-    else dot('happy', trips.length ? 'Welcome back! Pick up where you left off, or dream up something new.' : "Hi, I'm Dot! Let's plan your first trip. Try Free Plan.");
+    else dot('happy', trips.length ? 'Welcome back! Pick up where you left off, or dream up something new.' : "Let's plan something! Try a Scenario or a Free Plan trip.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const start = () => { newTrip(); go('plan-setup', 1); };
+  const start = (kind: 'sandbox' | 'career') => { newTrip(kind); play('whoosh'); go('plan-setup', 1); if (kind === 'career') dot('curious', 'Career trip! You can only use what you have unlocked. Earn more in Scenarios.'); };
+  const KIND: Record<string, { label: string; tone: 'sky' | 'sun' | 'warn' }> = { sandbox: { label: 'Sandbox', tone: 'sky' }, career: { label: 'Career', tone: 'sun' }, scenario: { label: 'Scenario', tone: 'warn' } };
 
   return (
     <motion.div className="scroll" variants={stagger} initial="hidden" animate="show" exit="exit"
@@ -98,35 +104,48 @@ export function Home() {
           <p className="muted" style={{ fontSize: 15, fontWeight: 800 }}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</p>
           <h1 style={{ fontSize: 42, fontWeight: 700, marginTop: 4 }}>{greeting()}</h1>
         </div>
-        <TiltCard ariaLabel="Agent rank" onClick={() => showComingSoon('Travel Agent Rank')} style={{ display: 'flex', alignItems: 'center', gap: 14, borderRadius: 999, padding: '10px 22px 10px 10px' }}>
-          <motion.div whileHover={{ rotate: 360 }} transition={{ duration: 0.6 }} className="display" style={{ width: 46, height: 46, borderRadius: 99, background: 'var(--sun)', color: '#3D3A33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 20 }}>{r.level}</motion.div>
-          <div style={{ minWidth: 170 }}>
-            <p style={{ fontWeight: 800, fontSize: 15 }}>{r.name}</p>
-            <div style={{ height: 10, borderRadius: 99, background: 'var(--soft)', marginTop: 6, overflow: 'hidden' }}>
-              <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(3, r.pct * 100)}%` }} transition={{ delay: 0.4, type: 'spring', stiffness: 80, damping: 14 }} style={{ height: '100%', background: 'var(--primary)', borderRadius: 99 }} />
+        <div data-tour="rank-pill">
+          <TiltCard ariaLabel="Agent rank" onClick={() => go('rank', 1)} style={{ display: 'flex', alignItems: 'center', gap: 14, borderRadius: 999, padding: '10px 22px 10px 10px' }}>
+            <motion.div whileHover={{ rotate: 360 }} transition={{ duration: 0.6 }} className="display" style={{ width: 46, height: 46, borderRadius: 99, background: 'var(--sun)', color: '#3D3A33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 20 }}>{r.level}</motion.div>
+            <div style={{ minWidth: 170 }}>
+              <p style={{ fontWeight: 800, fontSize: 15 }}>{r.name}</p>
+              <div style={{ height: 10, borderRadius: 99, background: 'var(--soft)', marginTop: 6, overflow: 'hidden' }}>
+                <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(3, r.pct * 100)}%` }} transition={{ delay: 0.4, type: 'spring', stiffness: 80, damping: 14 }} style={{ height: '100%', background: 'var(--primary)', borderRadius: 99 }} />
+              </div>
+              <p className="muted" style={{ fontSize: 12, marginTop: 4 }}><Counter value={r.xp} /> / {r.next.toLocaleString()} XP{saved ? '' : ' · quick play'}</p>
             </div>
-            <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>{save ? <><Counter value={r.xp} /> / {r.next.toLocaleString()} XP</> : 'Make a save to earn XP'}</p>
-          </div>
-        </TiltCard>
+          </TiltCard>
+        </div>
       </motion.div>
 
       <UpdateCard />
 
-      <motion.div variants={stagger} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
-        <motion.div variants={rise}>
-          <TiltCard layoutId="mode-free" ariaLabel="Start a Free Plan trip" onClick={start} style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minHeight: 230 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}><Badge tone="sky">FREE PLAN</Badge><span className="muted" style={{ fontSize: 13, fontWeight: 800 }}>Sandbox</span></div>
-            <h2 style={{ fontSize: 30 }}>Dream trip</h2>
-            <p className="muted" style={{ fontSize: 15 }}>Your trip, your rules. Pick flights, a resort and tickets with real 2027 pricing.</p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}><span className="chip">Overview</span><span className="chip" style={{ opacity: 0.5 }}>Full simulation · v0.3</span></div>
+      <motion.div variants={stagger} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
+        <motion.div variants={rise} data-tour="free-plan">
+          <TiltCard layoutId="mode-free" style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minHeight: 250 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><Badge tone="sky">FREE PLAN</Badge><span className="muted" style={{ fontSize: 13, fontWeight: 800 }}>Overview</span></div>
+            <h2 style={{ fontSize: 30 }}>Plan a trip</h2>
+            <p className="muted" style={{ fontSize: 15 }}>Flights, a resort and tickets with real 2027 pricing.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 'auto' }}>
+              <Pressable variant="soft" style={{ flexDirection: 'column', gap: 2, borderRadius: 20, padding: '14px 12px' }} onClick={() => start('sandbox')}>
+                <span>Sandbox</span><span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Everything unlocked</span>
+              </Pressable>
+              <Pressable variant="sun" style={{ flexDirection: 'column', gap: 2, borderRadius: 20, padding: '14px 12px' }} onClick={() => start('career')}>
+                <span>Career</span><span style={{ fontSize: 12, fontWeight: 700, opacity: 0.8 }}>{save.unlocks.length} unlocks</span>
+              </Pressable>
+            </div>
           </TiltCard>
         </motion.div>
-        <motion.div variants={rise}>
-          <TiltCard ariaLabel="Scenario mode, coming soon" onClick={() => showComingSoon('Scenario mode')} style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minHeight: 230 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}><Badge tone="warn">SCENARIO</Badge><span className="muted" style={{ fontSize: 13, fontWeight: 800 }}>Coming in v0.2</span></div>
+        <motion.div variants={rise} data-tour="scenario-card">
+          <TiltCard ariaLabel="Open scenarios" onClick={() => go('scenarios', 1)} style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 12, width: '100%', minHeight: 250 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><Badge tone="warn">SCENARIOS</Badge><span className="muted" style={{ fontSize: 13, fontWeight: 800 }}>{stars} / {SCENARIOS.length * 3} stars</span></div>
             <h2 style={{ fontSize: 30 }}>Plan for a client</h2>
-            <p className="muted" style={{ fontSize: 15 }}>Get a family, a budget and a wish list. Hit their goals to earn agent XP.</p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}><span className="chip">Overview</span><span className="chip">Full simulation</span></div>
+            <p className="muted" style={{ fontSize: 15 }}>Families with budgets and wish lists. Hit their goals to earn stars, XP, Travel Points and unlocks.</p>
+            <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
+              {SCENARIOS.map((sc) => (
+                <motion.span key={sc.id} whileHover={{ y: -4 }} title={sc.title} style={{ flex: 1, height: 10, borderRadius: 99, background: save.scenarioStars[sc.id] ? sc.hue : 'var(--soft)' }} />
+              ))}
+            </div>
           </TiltCard>
         </motion.div>
       </motion.div>
@@ -143,11 +162,14 @@ export function Home() {
                   <motion.div key={t.id} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6, rotate: -6 }}
                     className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <p style={{ fontWeight: 800, fontSize: 16 }}>{t.name}</p>
-                      {t.done ? <Badge tone="ok">Booked</Badge> : <Badge>In progress</Badge>}
+                      <p style={{ fontWeight: 800, fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</p>
+                      <div style={{ display: 'flex', gap: 4 }}><Badge tone={KIND[t.kind].tone}>{KIND[t.kind].label}</Badge>{t.done && <Badge tone="ok">Booked</Badge>}</div>
                     </div>
                     <p className="muted" style={{ fontSize: 13 }}>{fmtDate(t.checkIn)} · {t.nights} nights · {t.guests.length} guests{res ? ` · ${res.name.replace("Disney's ", '')}` : ''}</p>
-                    <p className="display" style={{ fontSize: 22 }}>{money(c.total)}</p>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                      <p className="display" style={{ fontSize: 22 }}>{money(c.total)}</p>
+                      {t.result && <span style={{ color: 'var(--sun)', fontSize: 18 }}>{'★'.repeat(t.result.stars)}<span style={{ opacity: 0.25 }}>{'★'.repeat(3 - t.result.stars)}</span></span>}
+                    </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
                       <Pressable style={{ padding: '10px 18px', fontSize: 14 }} onClick={() => { openTrip(t.id); go(t.done ? 'plan-review' : 'plan-setup', 1); }}>{t.done ? 'View' : 'Resume'}</Pressable>
                       <Pressable variant="ghost" aria-label={`Delete ${t.name}`} style={{ padding: '10px 14px' }} onClick={() => { deleteTrip(t.id); play('whoosh'); }}><Icon name="trash" size={18} /></Pressable>

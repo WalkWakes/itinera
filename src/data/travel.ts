@@ -35,31 +35,43 @@ export const ORIGINS: Origin[] = [
 
 export const originBy = (c: string) => ORIGINS.find((o) => o.code === c) ?? ORIGINS[1];
 
-interface Airline { id: string; name: string; factor: number; color: string; bag: number; carryOn: number; sfbOnly?: boolean; mcoOnly?: boolean; }
-export const AIRLINES: Airline[] = [
-  { id: 'dl', name: 'Delta', factor: 1.12, color: '#C9563F', bag: 40, carryOn: 0, mcoOnly: true },
-  { id: 'aa', name: 'American', factor: 1.05, color: '#5E9AA8', bag: 40, carryOn: 0, mcoOnly: true },
-  { id: 'ua', name: 'United', factor: 1.06, color: '#2B3350', bag: 40, carryOn: 0, mcoOnly: true },
-  { id: 'wn', name: 'Southwest', factor: 0.95, color: '#E3A73B', bag: 35, carryOn: 0, mcoOnly: true },
-  { id: 'b6', name: 'JetBlue', factor: 0.98, color: '#4F7F94', bag: 40, carryOn: 0, mcoOnly: true },
-  { id: 'nk', name: 'Spirit', factor: 0.6, color: '#F2C46D', bag: 50, carryOn: 55, mcoOnly: true },
-  { id: 'f9', name: 'Frontier', factor: 0.62, color: '#7C8A3E', bag: 50, carryOn: 55, mcoOnly: true },
-  { id: 'g4', name: 'Allegiant', factor: 0.66, color: '#E8866F', bag: 45, carryOn: 40, sfbOnly: true },
-];
-
 export type CabinId = 'basic' | 'main' | 'comfort' | 'first';
-export const CABINS: { id: CabinId; name: string; mult: number }[] = [
-  { id: 'basic', name: 'Basic', mult: 0.8 },
-  { id: 'main', name: 'Main', mult: 1 },
-  { id: 'comfort', name: 'Extra legroom', mult: 1.35 },
-  { id: 'first', name: 'First', mult: 2.4 },
+
+interface Airline {
+  id: string; name: string; factor: number; color: string;
+  bag: number;      // first checked bag, each way
+  carryOn: number;  // carry-on fee per person each way (0 = free)
+  cabins: Partial<Record<CabinId, { name: string; mult: number }>>;
+  sfbOnly?: boolean; mcoOnly?: boolean;
+}
+
+// Cabin multipliers are relative to the main-cabin fare. Domestic first class on leisure routes to Orlando
+// typically runs about 3-4x main; extra-legroom seats add roughly 35-50%. Modeled, not live fares.
+const MAJOR = { basic: { name: 'Basic Economy', mult: 0.8 }, main: { name: 'Main Cabin', mult: 1 }, comfort: { name: 'Extra Legroom', mult: 1.42 }, first: { name: 'First Class', mult: 3.4 } };
+export const AIRLINES: Airline[] = [
+  { id: 'dl', name: 'Delta', factor: 1.12, color: '#C9563F', bag: 40, carryOn: 0, mcoOnly: true, cabins: { ...MAJOR, comfort: { name: 'Comfort+', mult: 1.45 } } },
+  { id: 'aa', name: 'American', factor: 1.05, color: '#5E9AA8', bag: 40, carryOn: 0, mcoOnly: true, cabins: { ...MAJOR, comfort: { name: 'Main Cabin Extra', mult: 1.4 } } },
+  { id: 'ua', name: 'United', factor: 1.06, color: '#2B3350', bag: 40, carryOn: 0, mcoOnly: true, cabins: { ...MAJOR, comfort: { name: 'Economy Plus', mult: 1.4 } } },
+  { id: 'wn', name: 'Southwest', factor: 0.95, color: '#E3A73B', bag: 35, carryOn: 0, mcoOnly: true, cabins: { basic: { name: 'Basic', mult: 0.85 }, main: { name: 'Choice', mult: 1 }, comfort: { name: 'Extra Legroom', mult: 1.5 } } },
+  { id: 'b6', name: 'JetBlue', factor: 0.98, color: '#4F7F94', bag: 40, carryOn: 0, mcoOnly: true, cabins: { basic: { name: 'Blue Basic', mult: 0.82 }, main: { name: 'Blue', mult: 1 }, comfort: { name: 'Even More Space', mult: 1.38 } } },
+  { id: 'nk', name: 'Spirit', factor: 0.6, color: '#C99E22', bag: 50, carryOn: 55, mcoOnly: true, cabins: { main: { name: 'Value', mult: 1 }, comfort: { name: 'Big Front Seat', mult: 1.95 } } },
+  { id: 'f9', name: 'Frontier', factor: 0.62, color: '#7C8A3E', bag: 50, carryOn: 55, mcoOnly: true, cabins: { main: { name: 'Basic', mult: 1 }, comfort: { name: 'UpFront Plus', mult: 1.7 } } },
+  { id: 'g4', name: 'Allegiant', factor: 0.66, color: '#E8866F', bag: 45, carryOn: 40, sfbOnly: true, cabins: { main: { name: 'Standard', mult: 1 }, comfort: { name: 'Allegiant Extra', mult: 1.35 } } },
 ];
 
-const SEASON_FARE: Record<Season, number> = { value: 0.85, regular: 1, summer: 1.15, peak: 1.4, holiday: 1.65 };
+export const CABINS: { id: CabinId; name: string }[] = [
+  { id: 'basic', name: 'Basic' },
+  { id: 'main', name: 'Main' },
+  { id: 'comfort', name: 'Extra legroom' },
+  { id: 'first', name: 'First' },
+];
+
+const SEASON_FARE: Record<Season, number> = { value: 0.85, regular: 1, summer: 1.18, peak: 1.42, holiday: 1.75 };
 
 export interface Flight {
-  id: string; airline: Airline; from: string; to: 'MCO' | 'SFB'; depart: string; arrive: string;
-  stops: number; minutes: number; fare: number; // per person round trip, main cabin, before bags
+  id: string; dir: 'out' | 'ret'; airline: Airline; from: string; to: string; date: string;
+  depart: string; arrive: string; departMin: number; arriveMin: number;
+  stops: number; minutes: number; fare: number; // per person one way, main cabin, before bags
 }
 
 function hash(s: string) {
@@ -72,38 +84,55 @@ function hash(s: string) {
   };
 }
 
-const fmtTime = (m: number) => {
+export const fmtTime = (m: number) => {
   const h = Math.floor(m / 60) % 24, mm = m % 60;
   return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
 
-/** Modeled fares: deterministic per route and date so the same search always shows the same flights. */
-export function searchFlights(from: string, to: 'MCO' | 'SFB', date: string): Flight[] {
-  const o = originBy(from);
+/** Modeled one-way fares, deterministic per route and date so the same search always shows the same flights. */
+export function searchFlights(home: string, airport: 'MCO' | 'SFB', date: string, dir: 'out' | 'ret'): Flight[] {
+  const o = originBy(home);
   if (o.code === 'LOCAL') return [];
-  if (to === 'SFB' && !o.sfb) return [];
-  const rnd = hash(`${from}-${to}-${date}`);
-  const lines = AIRLINES.filter((a) => (to === 'SFB' ? a.sfbOnly : a.mcoOnly));
+  if (airport === 'SFB' && !o.sfb) return [];
+  const rnd = hash(`${home}-${airport}-${date}-${dir}`);
+  const lines = AIRLINES.filter((a) => (airport === 'SFB' ? a.sfbOnly : a.mcoOnly));
   const out: Flight[] = [];
+  const tz = dir === 'out' ? 0 : 0;
   lines.forEach((a) => {
-    const count = to === 'SFB' ? 2 : rnd() < 0.25 ? 0 : 1 + Math.floor(rnd() * 2);
+    const count = airport === 'SFB' ? 2 : rnd() < 0.2 ? 0 : 1 + Math.floor(rnd() * 2);
     for (let i = 0; i < count; i++) {
       const stops = o.miles > 1400 && rnd() < 0.45 ? 1 : rnd() < 0.15 ? 1 : 0;
       const minutes = Math.round((o.miles / 470) * 60 + 35 + stops * (70 + rnd() * 60));
-      const dep = 360 + Math.floor(rnd() * 15) * 60 + (rnd() < 0.5 ? 0 : 30);
-      const raw = (70 + o.miles * 0.12) * 2 * SEASON_FARE[seasonOf(date)] * a.factor * (stops ? 0.86 : 1) * (0.85 + rnd() * 0.35);
-      out.push({ id: `${a.id}-${i}-${from}-${to}`, airline: a, from, to, depart: fmtTime(dep), arrive: fmtTime(dep + minutes), stops, minutes, fare: Math.round(raw) });
+      const dep = 330 + Math.floor(rnd() * 32) * 30 + tz;
+      const raw = (55 + o.miles * 0.14) * SEASON_FARE[seasonOf(date)] * a.factor * (stops ? 0.88 : 1) * (0.85 + rnd() * 0.35);
+      out.push({
+        id: `${dir}-${a.id}-${i}-${home}-${airport}-${date}`, dir, airline: a,
+        from: dir === 'out' ? home : airport, to: dir === 'out' ? airport : home, date,
+        depart: fmtTime(dep), arrive: fmtTime(dep + minutes), departMin: dep, arriveMin: dep + minutes,
+        stops, minutes, fare: Math.round(raw),
+      });
     }
   });
   return out.sort((x, y) => x.fare - y.fare);
 }
 
+export function flightById(id: string | null, home: string, airport: 'MCO' | 'SFB', date: string, dir: 'out' | 'ret') {
+  if (!id) return null;
+  return searchFlights(home, airport, date, dir).find((f) => f.id === id) ?? null;
+}
+
+export function cabinFor(f: Flight, cabin: CabinId) {
+  return f.airline.cabins[cabin] ?? null;
+}
+
+/** One leg for the whole party. Lap infants under 2 fly free. First class includes 2 checked bags each. */
 export function flightTotal(f: Flight, cabin: CabinId, ages: number[], bags: number) {
-  const mult = CABINS.find((c) => c.id === cabin)!.mult;
+  const c = cabinFor(f, cabin) ?? f.airline.cabins.main!;
   const seats = ages.filter((a) => a >= 2).length;
-  const fare = Math.round(f.fare * mult) * seats;
-  const bagFees = bags * f.airline.bag * 2 + (cabin === 'basic' ? 0 : 0) + (f.airline.carryOn ? f.airline.carryOn * 2 * seats : 0);
-  return { seats, fare, bagFees, total: fare + bagFees };
+  const fare = Math.round(f.fare * c.mult) * seats;
+  const freeBags = cabin === 'first' ? seats * 2 : 0;
+  const bagFees = Math.max(0, bags - freeBags) * f.airline.bag + f.airline.carryOn * seats;
+  return { seats, fare, bagFees, total: fare + bagFees, cabinName: c.name };
 }
 
 export interface TransportOption { id: string; name: string; blurb: string; source: 'official' | 'est'; quote: (o: { nights: number; people: number; from: 'MCO' | 'SFB' | 'LOCAL'; parkingPerNight: number }) => number; }

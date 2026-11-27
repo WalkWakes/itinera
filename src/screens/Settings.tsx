@@ -6,6 +6,7 @@ import { AMBIENTS, setAmbient, play } from '../audio/sound';
 import { rise, stagger, Toggle, Slider, Segmented, spring } from '../components/ui';
 import { dot } from '../lib/fx';
 import { APP_VERSION } from '../lib/updater';
+import { checkAchievements } from '../lib/progress';
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -17,7 +18,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 }
 
 export function Settings() {
-  const { settings, setSettings } = useStore();
+  const { settings, setSettings, patchSave } = useStore();
   return (
     <motion.div className="scroll" variants={stagger} initial="hidden" animate="show" exit="exit" style={{ height: '100%', padding: '28px 28px 120px', display: 'flex', flexDirection: 'column', gap: 22 }}>
       <motion.div variants={rise}>
@@ -33,7 +34,7 @@ export function Settings() {
             return (
               <motion.button key={t.id} aria-pressed={on} whileHover={{ y: -5, rotate: -1 }} whileTap={{ scale: 0.95 }}
                 onMouseEnter={() => play('hover')}
-                onClick={() => { play('pop'); setSettings({ theme: t.id }); dot(t.dark ? 'sleepy' : 'excited', t.dark ? 'Ooh, cozy. Nightfall it is.' : `${t.name} looks great!`); }}
+                onClick={() => { play('pop'); setSettings({ theme: t.id }); patchSave((x) => ({ stats: { ...x.stats, themesTried: [...new Set([...x.stats.themesTried, t.id])] } })); checkAchievements(); dot(t.dark ? 'sleepy' : 'excited', t.dark ? `Ooh, cozy. ${t.name} it is.` : `${t.name} looks great!`); }}
                 style={{ position: 'relative', borderRadius: 22, padding: 14, background: t.vars['--bg'], textAlign: 'left', color: t.vars['--ink'] }}>
                 {on && <motion.span layoutId="theme-ring" transition={spring} style={{ position: 'absolute', inset: -5, borderRadius: 26, border: `4px solid ${t.vars['--primary']}` }} />}
                 <div style={{ background: t.vars['--card'], borderRadius: 14, boxShadow: `0 4px 0 ${t.vars['--shadow']}`, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -62,7 +63,8 @@ export function Settings() {
         <Row label="Difficulty" hint="Advanced adds real booking windows and sell-outs (coming soon)">
           <Segmented id="diff" value={settings.difficulty} options={[{ value: 'basic', label: 'Basic' }, { value: 'advanced', label: 'Advanced' }]} onChange={(v) => setSettings({ difficulty: v })} />
         </Row>
-        <Row label="Version"><span className="muted">v{APP_VERSION} · Content pack WDW-2027.1</span></Row>
+        <Row label="Replay tutorials" hint="Tours play again the next time you visit each screen"><button className="chip" onClick={() => { play('tap'); setSettings({ toursSeen: [] }); }}>Reset tours</button></Row>
+        <Row label="Version"><span className="muted">v{APP_VERSION} · Walt Disney World pack 2027.1</span></Row>
       </motion.section>
     </motion.div>
   );

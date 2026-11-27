@@ -1,22 +1,31 @@
 import { useEffect } from 'react';
 import { AnimatePresence, LayoutGroup, motion, MotionConfig, type Variants } from 'motion/react';
-import { useStore, type ScreenId } from './state/store';
+import { useStore, useSave, type ScreenId } from './state/store';
 import { applyTheme } from './theme/themes';
 import { setAmbient, setMusicVolume, setSfxVolume, unlockAudio, play } from './audio/sound';
 import { FxLayer, Parallax } from './components/FxLayer';
-import { Icon, spring } from './components/ui';
+import { Coach } from './components/Coach';
+import { Icon, spring, Counter } from './components/ui';
+import { Title } from './screens/Title';
 import { Home } from './screens/Home';
-import { Saves } from './screens/Saves';
 import { Settings } from './screens/Settings';
 import { ComingSoon } from './screens/ComingSoon';
+import { Library } from './screens/Library';
+import { Rank } from './screens/Rank';
+import { Achievements } from './screens/Achievements';
+import { Tutorials } from './screens/Tutorials';
+import { Shop } from './screens/Shop';
+import { Scenarios } from './screens/Scenarios';
 import { PlanFlow } from './screens/plan/PlanFlow';
 
-const NAV: { id: ScreenId | string; label: string; icon: string; soon?: string }[] = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'saves', label: 'Saves', icon: 'save' },
-  { id: 'rank', label: 'Agent rank', icon: 'rank', soon: 'Travel Agent Rank' },
-  { id: 'ach', label: 'Achievements', icon: 'star', soon: 'Achievements' },
-  { id: 'tut', label: 'Tutorials', icon: 'flag', soon: 'Tutorials' },
+const NAV: { id: ScreenId; label: string; icon: string; tour?: string }[] = [
+  { id: 'home', label: 'Home', icon: 'home', tour: 'nav-home' },
+  { id: 'scenarios', label: 'Scenarios', icon: 'users', tour: 'nav-scenarios' },
+  { id: 'shop', label: 'Career shop', icon: 'sparkle', tour: 'nav-shop' },
+  { id: 'rank', label: 'Agent rank', icon: 'rank' },
+  { id: 'achievements', label: 'Achievements', icon: 'star' },
+  { id: 'tutorials', label: 'Tutorials', icon: 'flag' },
+  { id: 'library', label: 'Library', icon: 'download' },
   { id: 'settings', label: 'Settings', icon: 'gear' },
 ];
 
@@ -27,15 +36,15 @@ const screenVariants: Variants = {
 };
 
 function Sidebar() {
-  const { screen, go, showComingSoon, comingSoon } = useStore();
-  const save = useStore((s) => s.saves.find((x) => x.id === s.activeSaveId));
-  const inPlan = screen.startsWith('plan');
-  const activeId = screen === 'coming-soon' ? NAV.find((n) => n.soon === comingSoon)?.id : inPlan ? 'home' : screen;
+  const { screen, go } = useStore();
+  const save = useSave();
+  const saved = useStore((s) => s.activeSaveId !== null);
+  const activeId = screen.startsWith('plan') ? 'home' : screen;
   return (
     <motion.nav aria-label="Main" className="card"
-      initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ ...spring, delay: 0.1 }}
-      style={{ position: 'relative', zIndex: 1, width: 236, flexShrink: 0, padding: '22px 14px', display: 'flex', flexDirection: 'column', gap: 6, margin: 20, marginRight: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 18px' }}>
+      initial={{ x: -60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -60, opacity: 0 }} transition={{ ...spring, delay: 0.05 }}
+      style={{ position: 'relative', zIndex: 1, width: 236, flexShrink: 0, padding: '22px 14px', display: 'flex', flexDirection: 'column', gap: 4, margin: 20, marginRight: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 14px' }}>
         <motion.svg whileHover={{ rotate: [-6, 6, 0], scale: 1.08 }} width="42" height="42" viewBox="0 0 120 120" aria-hidden="true">
           <circle cx="60" cy="60" r="56" fill="var(--primary)" />
           <path d="M60 22c-16 0-29 12-29 28 0 22 29 46 29 46s29-24 29-46c0-16-13-28-29-28z" fill="var(--card)" />
@@ -46,31 +55,41 @@ function Sidebar() {
       {NAV.map((n) => {
         const active = activeId === n.id;
         return (
-          <button key={n.id} onMouseEnter={() => play('hover')}
-            onClick={() => { play('tap'); if (n.soon) showComingSoon(n.soon); else go(n.id as ScreenId, -1); }}
+          <button key={n.id} data-tour={n.tour} onMouseEnter={() => play('hover')}
+            onClick={() => { play('tap'); go(n.id, -1); }}
             aria-current={active ? 'page' : undefined}
-            style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 18, fontSize: 16, color: active ? 'var(--on-primary)' : 'var(--ink)', textAlign: 'left', transition: 'color .2s' }}>
+            style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 18, fontSize: 15, color: active ? 'var(--on-primary)' : 'var(--ink)', textAlign: 'left', transition: 'color .2s' }}>
             {active && <motion.span layoutId="nav-pill" transition={spring} style={{ position: 'absolute', inset: 0, borderRadius: 18, background: 'var(--primary)' }} />}
             <motion.span style={{ position: 'relative', display: 'flex' }} whileHover={{ rotate: -10, scale: 1.15 }}><Icon name={n.icon} /></motion.span>
             <span style={{ position: 'relative' }}>{n.label}</span>
-            {n.soon && <span style={{ position: 'relative', marginLeft: 'auto', fontSize: 10, opacity: 0.7 }}>SOON</span>}
           </button>
         );
       })}
-      <div style={{ marginTop: 'auto', padding: 14, borderRadius: 18, background: 'var(--soft)', fontSize: 13 }}>
-        <p style={{ fontWeight: 800 }}>{save ? save.name : 'Quick play'}</p>
-        <p className="muted" style={{ fontSize: 12 }}>{save ? `${save.trips.length} trip${save.trips.length === 1 ? '' : 's'} saved` : 'Nothing is saved'}</p>
+      <div style={{ marginTop: 'auto', padding: 14, borderRadius: 18, background: 'var(--soft)', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ width: 14, height: 14, borderRadius: 5, background: save.color, flexShrink: 0 }} />
+          <p style={{ fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{saved ? save.name : 'Quick play'}</p>
+        </div>
+        <p className="muted" style={{ fontSize: 12 }}><Counter value={save.points} /> Travel Points{saved ? '' : ' · not saved'}</p>
+        <button className="chip" onClick={() => { play('whoosh'); go('title', -1); }} style={{ justifyContent: 'center', background: 'var(--card)' }}><Icon name="back" size={14} />Title screen</button>
       </div>
     </motion.nav>
   );
 }
 
 function CurrentScreen({ id }: { id: ScreenId }) {
-  if (id === 'home') return <Home />;
-  if (id === 'saves') return <Saves />;
-  if (id === 'settings') return <Settings />;
-  if (id === 'coming-soon') return <ComingSoon />;
-  return <PlanFlow />;
+  switch (id) {
+    case 'home': return <Home />;
+    case 'settings': return <Settings />;
+    case 'coming-soon': return <ComingSoon />;
+    case 'library': return <Library />;
+    case 'rank': return <Rank />;
+    case 'achievements': return <Achievements />;
+    case 'tutorials': return <Tutorials />;
+    case 'shop': return <Shop />;
+    case 'scenarios': return <Scenarios />;
+    default: return <PlanFlow />;
+  }
 }
 
 export default function App() {
@@ -79,16 +98,14 @@ export default function App() {
   useEffect(() => { applyTheme(settings.theme); }, [settings.theme]);
   useEffect(() => { setSfxVolume(settings.sfx); }, [settings.sfx]);
   useEffect(() => { setMusicVolume(settings.music); }, [settings.music]);
-  useEffect(() => {
-    document.documentElement.classList.toggle('reduce-motion', settings.reduceMotion);
-  }, [settings.reduceMotion]);
+  useEffect(() => { document.documentElement.classList.toggle('reduce-motion', settings.reduceMotion); }, [settings.reduceMotion]);
   useEffect(() => {
     const start = () => { unlockAudio(); setAmbient(useStore.getState().settings.ambient); window.removeEventListener('pointerdown', start); };
     window.addEventListener('pointerdown', start);
     return () => window.removeEventListener('pointerdown', start);
   }, []);
 
-  // Plan steps share one animated shell, so only animate between top-level areas.
+  const onTitle = screen === 'title';
   const areaKey = screen.startsWith('plan') ? 'plan' : screen;
 
   return (
@@ -96,16 +113,17 @@ export default function App() {
       <LayoutGroup>
         <div className="paper" style={{ height: '100%', display: 'flex', position: 'relative' }}>
           <Parallax />
-          <Sidebar />
+          <AnimatePresence>{!onTitle && <Sidebar key="sidebar" />}</AnimatePresence>
           <main style={{ flex: 1, minWidth: 0, position: 'relative', zIndex: 1, overflow: 'hidden' }}>
             <AnimatePresence mode="popLayout" custom={dir} initial={false}>
               <motion.div key={areaKey} custom={dir} variants={screenVariants} initial="enter" animate="center" exit="exit"
                 style={{ position: 'absolute', inset: 0 }}>
-                <CurrentScreen id={screen} />
+                {onTitle ? <Title /> : <CurrentScreen id={screen} />}
               </motion.div>
             </AnimatePresence>
           </main>
           <FxLayer />
+          <Coach />
         </div>
       </LayoutGroup>
     </MotionConfig>

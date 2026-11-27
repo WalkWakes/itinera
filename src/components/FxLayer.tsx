@@ -4,6 +4,7 @@ import { useFx } from '../lib/fx';
 import { useStore } from '../state/store';
 import { play } from '../audio/sound';
 import { Dot } from './Dot';
+import { Icon } from './ui';
 
 /** Chips that fly from where you clicked into the budget bar. */
 function Flyers() {
@@ -143,6 +144,27 @@ function DotDock() {
   );
 }
 
+/** Achievement and unlock toasts that slide in from the top. */
+function Toasts() {
+  const toasts = useFx((s) => s.toasts);
+  return (
+    <div style={{ position: 'fixed', top: 18, left: '50%', transform: 'translateX(-50%)', zIndex: 95, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', pointerEvents: 'none' }}>
+      <AnimatePresence>
+        {toasts.slice(0, 3).map((t) => (
+          <motion.div key={t.id} layout role="status"
+            initial={{ y: -80, opacity: 0, scale: 0.8 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -40, opacity: 0, scale: 0.9 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 20px 12px 12px', borderRadius: 22, background: '#2B3350', color: '#FBF6E9', boxShadow: '0 6px 0 #141A30, 0 18px 40px rgba(0,0,0,.25)', minWidth: 300 }}>
+            <motion.div animate={{ rotate: [0, -12, 12, 0], scale: [1, 1.2, 1] }} transition={{ duration: 0.8 }}
+              style={{ width: 46, height: 46, borderRadius: 16, background: '#F6C945', color: '#2B3350', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name={t.icon} size={24} /></motion.div>
+            <div><p style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.12em', color: '#F6C945' }}>{t.title === 'Unlocked!' ? 'UNLOCKED' : 'ACHIEVEMENT'}</p><p style={{ fontWeight: 800 }}>{t.title === 'Unlocked!' ? t.body : t.title}</p>{t.title !== 'Unlocked!' && <p style={{ fontSize: 13, color: '#D6D9E6' }}>{t.body}</p>}</div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function FxLayer() {
   const reduce = useStore((s) => s.settings.reduceMotion);
   return (
@@ -150,6 +172,7 @@ export function FxLayer() {
       <DotDock />
       <Flyers />
       <Bursts />
+      <Toasts />
       {!reduce && <CursorRing />}
     </>
   );
