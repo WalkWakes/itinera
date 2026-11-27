@@ -29,7 +29,7 @@ export function Shop() {
         <div>
           <p className="eyebrow">Career</p>
           <h1 style={{ fontSize: 40, fontWeight: 700 }}>Career shop</h1>
-          <p className="muted">{owned} of {UNLOCKS.length + 2} unlocked. Parks and extras come from Scenario milestones.</p>
+          <p className="muted">{owned} of {UNLOCKS.length + 2} unlocked. Everything here is for Career trips at both resorts.</p>
         </div>
         <motion.div layout className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 22px', borderRadius: 999 }}>
           <motion.span animate={{ rotate: [0, 10, -10, 0] }} transition={{ repeat: Infinity, duration: 3 }} style={{ width: 38, height: 38, borderRadius: 99, background: 'var(--sun)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2B3350' }}><Icon name="star" size={20} /></motion.span>

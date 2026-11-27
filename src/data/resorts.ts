@@ -1,11 +1,15 @@
 import { seasonOf, isWeekendNight, nightsList, type Season } from './seasons';
+import { UOR_RESORTS, UOR_META, UOR_PINS, uorMinutes, type UorPark } from './universal';
 
-export type Category = 'Value' | 'Moderate' | 'Deluxe' | 'Deluxe Villa' | 'Campground' | 'Partner' | 'Disney Springs Area';
-export type Area = 'Magic Kingdom' | 'EPCOT' | 'Hollywood Studios' | 'Animal Kingdom' | 'Disney Springs' | 'ESPN Wide World of Sports';
+export type Category = 'Value' | 'Moderate' | 'Deluxe' | 'Deluxe Villa' | 'Campground' | 'Partner' | 'Disney Springs Area'
+  | 'Signature Collection' | 'Preferred' | 'Prime Value' | 'Value Inn';
+export type Area = string;
+export type DestId = 'wdw' | 'uor';
 
 export interface Room { id: string; name: string; sleeps: number; mult: number; }
 export interface Resort {
   id: string;
+  dest: DestId;
   name: string;
   category: Category;
   area: Area;
@@ -46,7 +50,8 @@ const villaRooms = (studioSleeps = 4) => [
   { id: '2br', name: 'Two-Bedroom Villa', sleeps: 8, mult: 3.25 },
 ];
 
-const D = (r: Omit<Resort, 'parking' | 'resortFee'> & { parking?: number; resortFee?: number }): Resort => ({
+const D = (r: Omit<Resort, 'parking' | 'resortFee' | 'dest'> & { parking?: number; resortFee?: number }): Resort => ({
+  dest: 'wdw',
   parking: r.category === 'Value' ? 15 : r.category === 'Moderate' || r.category === 'Campground' ? 20 : 25,
   resortFee: 0,
   ...r,
@@ -56,7 +61,7 @@ const EE = 'Early Theme Park Entry';
 const EEH = 'Extended Evening Hours';
 const DTD = 'Free Disney transportation';
 
-export const RESORTS: Resort[] = [
+const WDW_RESORTS: Resort[] = [
   // Value
   D({ id: 'asmo', name: "Disney's All-Star Movies Resort", category: 'Value', area: 'Animal Kingdom', transport: ['Bus'], perks: [EE, DTD], base: 141, source: 'reported', rooms: std(4), hue: '#F6C945', vibe: 'Giant movie icons, budget friendly' }),
   D({ id: 'asmu', name: "Disney's All-Star Music Resort", category: 'Value', area: 'Animal Kingdom', transport: ['Bus'], perks: [EE, DTD], base: 141, source: 'est', rooms: [...std(4), { id: 'suite', name: 'Family Suite', sleeps: 6, mult: 2.3 }], hue: '#B9A6E0', vibe: 'Guitar pools, family suites' }),
@@ -96,12 +101,17 @@ export const RESORTS: Resort[] = [
   D({ id: 'wynd', name: 'Wyndham Garden Lake Buena Vista', category: 'Disney Springs Area', area: 'Disney Springs', transport: ['Walk to Springs', 'Shuttle'], perks: [EE], base: 128, source: 'est', rooms: std(4), hue: '#F2C46D', vibe: 'Cheapest walk to Disney Springs', parking: 25, resortFee: 30 }),
 ];
 
+export const RESORTS: Resort[] = [...WDW_RESORTS, ...UOR_RESORTS];
+export const resortsFor = (dest: DestId) => RESORTS.filter((r) => r.dest === dest);
+
 export const CATEGORIES: Category[] = ['Value', 'Moderate', 'Deluxe', 'Deluxe Villa', 'Campground', 'Partner', 'Disney Springs Area'];
+export const UOR_CATEGORIES: Category[] = ['Value Inn', 'Prime Value', 'Preferred', 'Signature Collection'];
+export const categoriesFor = (dest: DestId) => (dest === 'uor' ? UOR_CATEGORIES : CATEGORIES);
 export const HOTEL_TAX = 0.125;
 
 function multKey(c: Category): 'value' | 'moderate' | 'deluxe' {
-  if (c === 'Value' || c === 'Disney Springs Area') return 'value';
-  if (c === 'Moderate' || c === 'Campground') return 'moderate';
+  if (c === 'Value' || c === 'Disney Springs Area' || c === 'Value Inn' || c === 'Prime Value') return 'value';
+  if (c === 'Moderate' || c === 'Campground' || c === 'Preferred') return 'moderate';
   return 'deluxe';
 }
 
@@ -112,8 +122,8 @@ export function nightlyRate(r: Resort, room: Room, iso: string) {
 }
 
 export interface StayQuote { nightly: number[]; avg: number; subtotal: number; tax: number; fees: number; total: number; }
-export function quoteStay(r: Resort, room: Room, checkIn: string, nights: number): StayQuote {
-  const nightly = nightsList(checkIn, nights).map((d) => nightlyRate(r, room, d));
+export function quoteStay(r: Resort, room: Room, checkIn: string, nights: number, discount = 0): StayQuote {
+  const nightly = nightsList(checkIn, nights).map((d) => Math.round(nightlyRate(r, room, d) * (1 - discount)));
   const subtotal = nightly.reduce((a, b) => a + b, 0);
   const fees = r.resortFee * nights;
   const tax = Math.round((subtotal + fees) * HOTEL_TAX);
@@ -158,9 +168,11 @@ export const RESORT_META: Record<string, ResortMeta> = {
   hbvp: { sqft: 340, theming: 2, pool: 3, dining: 3, x: 88, y: 42 },
   drury: { sqft: 300, theming: 2, pool: 3, dining: 3, x: 90, y: 30 },
   wynd: { sqft: 300, theming: 1, pool: 2, dining: 2, x: 86, y: 50 },
+  ...UOR_META,
 };
 
-export const PARK_PINS: Record<'mk' | 'epcot' | 'dhs' | 'ak' | 'ds', { name: string; x: number; y: number; color: string }> = {
+export type Pin = { name: string; x: number; y: number; color: string };
+export const PARK_PINS: Record<'mk' | 'epcot' | 'dhs' | 'ak' | 'ds', Pin> = {
   mk: { name: 'Magic Kingdom', x: 22, y: 16, color: '#E889B5' },
   epcot: { name: 'EPCOT', x: 62, y: 46, color: '#4FB3BF' },
   dhs: { name: 'Hollywood Studios', x: 52, y: 66, color: '#EE7D6B' },
@@ -168,10 +180,16 @@ export const PARK_PINS: Record<'mk' | 'epcot' | 'dhs' | 'ak' | 'ds', { name: str
   ds: { name: 'Disney Springs', x: 82, y: 40, color: '#F6C945' },
 };
 
+export const pinsFor = (dest: DestId): Record<string, Pin> => (dest === 'uor' ? UOR_PINS : PARK_PINS);
+export const parkColor = (park: string) => (PARK_PINS as Record<string, Pin>)[park]?.color ?? (UOR_PINS as Record<string, Pin>)[park]?.color ?? '#999';
+export const parkPinName = (park: string) => (PARK_PINS as Record<string, Pin>)[park]?.name ?? (UOR_PINS as Record<string, Pin>)[park]?.name ?? park;
+
 /** Rough door-to-gate minutes from a resort to a park, using distance and the fastest transport it has. */
-export function travelMinutes(r: Resort, park: 'mk' | 'epcot' | 'dhs' | 'ak') {
+export function travelMinutes(r: Resort, park: string) {
+  if (r.dest === 'uor') return uorMinutes(r, park as UorPark);
   const m = RESORT_META[r.id];
-  const p = PARK_PINS[park];
+  const p = PARK_PINS[park as 'mk'];
+  if (!p) return 30;
   if (!m) return 30;
   const dist = Math.hypot(m.x - p.x, m.y - p.y);
   let min = 10 + dist * 0.42;

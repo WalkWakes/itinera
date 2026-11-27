@@ -20,6 +20,7 @@ export function Setup() {
   const today = new Date().toISOString().slice(0, 10);
   const { career, has } = useCareer();
   const locked = trip.kind === 'scenario' || trip.kind === 'client';
+  const installed = useStore((s) => s.settings.installedPacks);
 
   useEffect(() => {
     if (season === 'holiday') dot('worried', 'Holiday season! Expect the highest prices and biggest crowds of the year.');
@@ -34,6 +35,17 @@ export function Setup() {
     <motion.div variants={stagger} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20, alignItems: 'start' }}>
       <motion.section variants={rise} className="card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
         <h2 style={{ fontSize: 24 }}>The trip</h2>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontWeight: 800, fontSize: 14 }}>Destination</span>
+          <Segmented id="dest" value={trip.destination} onChange={(v) => {
+            if (v === trip.destination) return;
+            update({ destination: v, resortId: null, roomId: null, ticket: null });
+            dot('excited', v === 'uor' ? 'Universal Orlando! Four parks, Epic Universe and Express Pass perks.' : 'Walt Disney World it is!');
+          }} options={[
+            { value: 'wdw', label: 'Walt Disney World', disabled: locked },
+            { value: 'uor', label: 'Universal Orlando', disabled: locked || !installed.includes('uor') },
+          ]} />
+        </div>
         {locked && <p className="chip" style={{ alignSelf: 'flex-start', background: 'var(--warn-bg)', color: 'var(--warn-ink)' }}>Your client set the dates, party and budget</p>}
         {career && <p className="chip" style={{ alignSelf: 'flex-start', background: 'var(--sun)', color: '#2B3350' }}>Career trip: unlock more home airports in the shop</p>}
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -76,6 +88,10 @@ export function Setup() {
           <Badge tone={season === 'value' ? 'ok' : season === 'holiday' || season === 'peak' ? 'warn' : 'soft'}>{SEASON_LABEL[season]}</Badge>
           <span className="muted" style={{ fontSize: 13 }}>Check out {fmtDate(addDays(trip.checkIn, trip.nights), { weekday: 'short', month: 'short', day: 'numeric' })}</span>
         </motion.div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20, background: 'var(--soft)' }}>
+          <div><p style={{ fontWeight: 800 }}>Florida residents</p><p className="muted" style={{ fontSize: 12 }}>Unlocks FL ticket deals, room discounts and FL-only passes</p></div>
+          <Toggle label="Florida residents" on={trip.flResident} onChange={(v) => update({ flResident: v })} />
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16, borderRadius: 20, background: 'var(--soft)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontWeight: 800 }}>Budget limit</span>

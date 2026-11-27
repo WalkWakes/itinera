@@ -215,6 +215,6 @@ export function Badge({ children, tone = 'soft' }: { children: ReactNode; tone?:
 
 /** Small tag that says whether a price is official or modeled. */
 export function PriceSource({ kind }: { kind: 'official' | 'reported' | 'est' }) {
-  const label = kind === 'official' ? 'Official' : kind === 'reported' ? 'Disney rate' : 'Est.';
-  return <span title={kind === 'est' ? 'Modeled from real price ranges' : 'Based on published Disney pricing'} style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', padding: '3px 7px', borderRadius: 8, background: kind === 'est' ? 'var(--soft)' : 'var(--ok-bg)', color: kind === 'est' ? 'var(--muted)' : 'var(--ok-ink)' }}>{label}</span>;
+  const label = kind === 'official' ? 'Official' : kind === 'reported' ? 'Published rate' : 'Est.';
+  return <span title={kind === 'est' ? 'Modeled from real price ranges' : 'Based on published resort pricing'} style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', padding: '3px 7px', borderRadius: 8, background: kind === 'est' ? 'var(--soft)' : 'var(--ok-bg)', color: kind === 'est' ? 'var(--muted)' : 'var(--ok-ink)' }}>{label}</span>;
 }

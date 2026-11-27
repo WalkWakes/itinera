@@ -13,7 +13,8 @@ export type ScreenId =
   | 'plan-setup' | 'plan-flights' | 'plan-transport' | 'plan-hotel' | 'plan-tickets' | 'plan-review';
 
 export interface Guest { id: string; name: string; age: number; }
-export interface TicketPlan { dates: string[]; parks: Record<string, ParkId>; hopper: boolean; waterPark: boolean; }
+export interface TicketPlan { dates: string[]; parks: Record<string, ParkId>; hopper: boolean; waterPark: boolean; express: Record<string, 'standard' | 'unlimited'>; }
+export interface GuestPass { id: string; owned: boolean; }
 export interface ScenarioResult { stars: number; met: string[]; xp: number; points: number; unlocked: string[]; }
 
 export interface Trip {
@@ -24,7 +25,7 @@ export interface Trip {
   kind: 'sandbox' | 'career' | 'scenario' | 'client';
   scenarioId: string | null;
   clientId: string | null;
-  destination: string;
+  destination: 'wdw' | 'uor';
   depth: 'overview' | 'simulation';
   homeCity: string;     // origin airport code, or 'LOCAL' to drive in
   arriveAirport: 'MCO' | 'SFB';
@@ -40,6 +41,8 @@ export interface Trip {
   resortId: string | null;
   roomId: string | null;
   ticket: TicketPlan | null;
+  flResident: boolean;
+  passes: Record<string, GuestPass>;
   done: boolean;
   result: ScenarioResult | null;
 }

@@ -23,3 +23,15 @@ Every price in the game is tagged in the UI as **Disney rate** (published or rep
 ## To do
 - Replace modeled values with Disney's full 2027 ticket and resort calendars as data packs.
 - Florida resident, Annual Passholder and package discounts.
+
+## Universal Orlando (src/data/universal.ts)
+- Tickets (2026-27 date-based, via Universal and authorized resellers): 1-day 1-park base from about $119-$142; 1-day park-to-park from about $180-$191; 1-day Epic Universe from about $139-$157; 3-day base about $386 with tax; 3-day park-to-park about $415 with tax; 5-day park-to-park about $432 with tax. 1- and 2-day tickets don't include Epic Universe; 3+ day tickets do. Volcano Bay 1-day from about $71 (Florida resident price). Daily values are modeled by season.
+- Express Pass (2026): Studios $110-$230 a day, Islands $120-$240, Epic Universe $190-$360. Express Unlimited isn't sold for Epic. Hard Rock, Portofino Bay and Royal Pacific include Express Unlimited at Studios and Islands.
+- Hotels: starting rates reported for 2025-26: Endless Summer about $90-$100, Aventura/Cabana Bay about $109-$135, Stella Nova/Terra Luna about $110-$135, Sapphire Falls from about $222, Royal Pacific about $337, Hard Rock about $386, Portofino Bay about $393, Helios Grand up to about $499. Parking fees are estimates.
+
+## Florida residents and annual passes (src/data/passes.ts)
+- Disney Florida resident tickets (2026): Discover Disney 3-day $235 / 4-day $255 (Jan-May); Summer ticket 2-day $219 / 3-day $239 / 4-day $259 (May-Oct), Park Hopper Plus $53 more. Itinera uses $219/$239/$259 outside holiday weeks for 2027.
+- Disney Florida resident rooms (2026): up to 35% off for 4+ nights, 30% for shorter stays. Itinera uses 30%/25% at Disney-owned resorts, not in peak or holiday weeks.
+- Disney annual passes (Oct 6, 2026): Incredi-Pass $1,749, Sorcerer $1,139, Pirate $909, Pixie Dust $499 (the last three Florida residents only; Sorcerer also DVC). Blockouts simplified. Passholder room discount modeled at 20%.
+- Universal Florida resident deals (2026): Special 3-Day ticket $255 including Epic; 3-day park-to-park + Epic $285; 2-Park Unlimited Days park-to-park $199; $25 off a 1-day Epic ticket; up to 35% off hotels (Itinera uses 30%, not holiday weeks).
+- Universal annual passes: renamed in Dec 2026 (Premier→Platinum, Preferred→Gold, Power→Silver, Seasonal→Bronze). Florida passes from $329.99; passes with Epic from $449.99. Pre-rename 2-park prices: Seasonal $424.99, Power $474.99, Preferred $629.99. Platinum price and Epic add-on prices for higher tiers are estimates. Room discounts are estimates.

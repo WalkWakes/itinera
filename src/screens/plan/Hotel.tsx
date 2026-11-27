@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStore, useTrip, useSave } from '../../state/store';
-import { RESORTS, CATEGORIES, RESORT_META, PARK_PINS, quoteStay, travelMinutes, resortById, type Category, type Resort } from '../../data/resorts';
+import { resortsFor, categoriesFor, RESORT_META, pinsFor, quoteStay, travelMinutes, resortById, type Category, type Resort, type DestId } from '../../data/resorts';
+import { roomDiscount } from '../../lib/cost';
 import { unlockById } from '../../data/unlocks';
 import { agencyCanBook } from '../../data/agency';
 import { rise, stagger, PriceSource, Badge, Pressable, spring, Icon } from '../../components/ui';
@@ -12,18 +13,19 @@ import { dot, useFx } from '../../lib/fx';
 import { play } from '../../audio/sound';
 
 type Filter = 'All' | Category;
-type SortKey = 'price' | 'size' | 'theming' | 'pool' | 'dining' | 'mk' | 'epcot' | 'dhs' | 'ak';
-const SORTS: { id: SortKey; label: string }[] = [
+type SortKey = string;
+const PARK_SHORT: Record<string, string> = { mk: 'MK', epcot: 'EPCOT', dhs: 'DHS', ak: 'AK', usf: 'Studios', ioa: 'Islands', epic: 'Epic', vb: 'Volcano Bay' };
+const PARK_KEYS_BY: Record<DestId, string[]> = { wdw: ['mk', 'epcot', 'dhs', 'ak'], uor: ['usf', 'ioa', 'epic', 'vb'] };
+const sortsFor = (dest: DestId) => [
   { id: 'price', label: 'Lowest price' }, { id: 'size', label: 'Biggest rooms' }, { id: 'theming', label: 'Best theming' },
-  { id: 'pool', label: 'Best pool' }, { id: 'dining', label: 'Best dining' }, { id: 'mk', label: 'Closest to Magic Kingdom' },
-  { id: 'epcot', label: 'Closest to EPCOT' }, { id: 'dhs', label: 'Closest to Hollywood Studios' }, { id: 'ak', label: 'Closest to Animal Kingdom' },
+  { id: 'pool', label: 'Best pool' }, { id: 'dining', label: 'Best dining' },
+  ...PARK_KEYS_BY[dest].map((p) => ({ id: p, label: `Closest to ${pinsFor(dest)[p].name}` })),
 ];
-const TRANSPORTS = ['Monorail', 'Skyliner', 'Boat', 'Walk'];
+const TRANSPORTS_BY: Record<DestId, string[]> = { wdw: ['Monorail', 'Skyliner', 'Boat', 'Walk'], uor: ['Walk', 'Water taxi', 'Walk to Epic'] };
 export const CAT_COLOR: Record<Category, string> = {
   Value: '#F6C945', Moderate: '#4FB3BF', Deluxe: '#EE7D6B', 'Deluxe Villa': '#B9A6E0', Campground: '#7C8A3E', Partner: '#5E6B8C', 'Disney Springs Area': '#8FB78A',
+  'Value Inn': '#F6C945', 'Prime Value': '#4FB3BF', Preferred: '#8FB78A', 'Signature Collection': '#EE7D6B',
 };
-const PARK_KEYS = ['mk', 'epcot', 'dhs', 'ak'] as const;
-const PARK_SHORT = { mk: 'MK', epcot: 'EPCOT', dhs: 'DHS', ak: 'AK' };
 
 function Dots({ n, color = 'var(--primary)' }: { n: number; color?: string }) {
   return (
@@ -34,26 +36,40 @@ function Dots({ n, color = 'var(--primary)' }: { n: number; color?: string }) {
 }
 
 /** Itinera's own stylized property map. */
-function ResortMap({ list, hover, setHover, onPick, selectedId }: { list: Resort[]; hover: string | null; setHover: (id: string | null) => void; onPick: (id: string) => void; selectedId: string | null }) {
+function ResortMap({ dest, list, hover, setHover, onPick, selectedId }: { dest: DestId; list: Resort[]; hover: string | null; setHover: (id: string | null) => void; onPick: (id: string) => void; selectedId: string | null }) {
   const visible = new Set(list.map((r) => r.id));
+  const pins = pinsFor(dest);
   const hovered = hover ? resortById(hover) : null;
   return (
     <div data-tour="resort-map" className="card" style={{ padding: 14, position: 'relative' }}>
       <svg viewBox="0 0 100 100" style={{ width: '100%', display: 'block', borderRadius: 18, background: 'color-mix(in srgb, var(--primary) 12%, var(--card))' }} role="img" aria-label="Map of Walt Disney World resorts and parks">
-        <path d="M8 22 Q14 14 24 20 Q30 26 26 34 Q20 42 12 38 Q4 32 8 22Z" fill="color-mix(in srgb, var(--sky) 45%, var(--card))" />
-        <path d="M30 6 Q42 4 46 12 Q46 20 38 22 Q30 20 30 6Z" fill="color-mix(in srgb, var(--sky) 45%, var(--card))" />
-        <path d="M50 42 Q58 40 60 48 Q58 56 52 55 Q47 50 50 42Z" fill="color-mix(in srgb, var(--sky) 40%, var(--card))" />
-        <path d="M70 28 Q84 26 86 36 Q80 44 72 40 Q66 34 70 28Z" fill="color-mix(in srgb, var(--sky) 35%, var(--card))" />
-        <g stroke="var(--line)" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeDasharray="0.1 2.6">
-          <path d="M22 16 Q40 30 62 46" /><path d="M62 46 L52 66" /><path d="M52 66 Q30 70 14 66" /><path d="M62 46 Q74 40 82 40" /><path d="M14 66 L22 88" />
-        </g>
-        {Object.entries(PARK_PINS).map(([k, p]) => (
+        {dest === 'wdw' ? (
+          <>
+            <path d="M8 22 Q14 14 24 20 Q30 26 26 34 Q20 42 12 38 Q4 32 8 22Z" fill="color-mix(in srgb, var(--sky) 45%, var(--card))" />
+            <path d="M30 6 Q42 4 46 12 Q46 20 38 22 Q30 20 30 6Z" fill="color-mix(in srgb, var(--sky) 45%, var(--card))" />
+            <path d="M50 42 Q58 40 60 48 Q58 56 52 55 Q47 50 50 42Z" fill="color-mix(in srgb, var(--sky) 40%, var(--card))" />
+            <path d="M70 28 Q84 26 86 36 Q80 44 72 40 Q66 34 70 28Z" fill="color-mix(in srgb, var(--sky) 35%, var(--card))" />
+            <g stroke="var(--line)" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeDasharray="0.1 2.6">
+              <path d="M22 16 Q40 30 62 46" /><path d="M62 46 L52 66" /><path d="M52 66 Q30 70 14 66" /><path d="M62 46 Q74 40 82 40" /><path d="M14 66 L22 88" />
+            </g>
+          </>
+        ) : (
+          <>
+            <path d="M8 34 Q20 20 40 30 Q58 40 66 52 Q60 58 48 50 Q34 42 20 44 Q10 44 8 34Z" fill="color-mix(in srgb, var(--sky) 42%, var(--card))" />
+            <path d="M44 14 Q54 10 58 20 Q54 28 46 26 Q40 20 44 14Z" fill="color-mix(in srgb, var(--sky) 38%, var(--card))" />
+            <path d="M60 80 Q72 74 84 82 Q86 94 72 96 Q58 94 60 80Z" fill="color-mix(in srgb, var(--sun) 28%, var(--card))" />
+            <g stroke="var(--line)" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeDasharray="0.1 2.6">
+              <path d="M22 42 Q38 36 46 22" /><path d="M38 36 L34 70" /><path d="M34 70 Q52 80 70 92" /><path d="M46 22 Q60 30 66 46" />
+            </g>
+          </>
+        )}
+        {Object.entries(pins).map(([k, p]) => (
           <g key={k}>
             <motion.circle cx={p.x} cy={p.y} r={4.4} fill={p.color} stroke="var(--card)" strokeWidth={1.2} animate={{ r: [4.4, 5, 4.4] }} transition={{ repeat: Infinity, duration: 2.6 }} />
             
           </g>
         ))}
-        {RESORTS.map((r) => {
+        {resortsFor(dest).map((r) => {
           const m = RESORT_META[r.id];
           if (!m) return null;
           const on = visible.has(r.id);
@@ -65,7 +81,7 @@ function ResortMap({ list, hover, setHover, onPick, selectedId }: { list: Resort
             </motion.g>
           );
         })}
-        {Object.entries(PARK_PINS).map(([k, p]) => (
+        {Object.entries(pins).map(([k, p]) => (
           <text key={k} x={p.x} y={p.y + 8.6} textAnchor="middle" fontSize="3.1" fontWeight="800" fill="var(--ink)" fontFamily="Nunito" stroke="var(--card)" strokeWidth="1.1" paintOrder="stroke" style={{ pointerEvents: 'none' }}>{p.name}</text>
         ))}
       </svg>
@@ -77,14 +93,15 @@ function ResortMap({ list, hover, setHover, onPick, selectedId }: { list: Resort
         )}
       </AnimatePresence>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        {CATEGORIES.map((c) => <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 800 }}><span style={{ width: 9, height: 9, borderRadius: 9, background: CAT_COLOR[c] }} />{c}</span>)}
+        {categoriesFor(dest).map((c) => <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 800 }}><span style={{ width: 9, height: 9, borderRadius: 9, background: CAT_COLOR[c] }} />{c}</span>)}
       </div>
     </div>
   );
 }
 
-function CompareSheet({ ids, close, checkIn, nights }: { ids: string[]; close: () => void; checkIn: string; nights: number }) {
+function CompareSheet({ ids, close, checkIn, nights, dest }: { ids: string[]; close: () => void; checkIn: string; nights: number; dest: DestId }) {
   const rs = ids.map((id) => resortById(id)!).filter(Boolean);
+  const PARK_KEYS = PARK_KEYS_BY[dest];
   const rows: { label: string; get: (r: Resort) => number; fmt: (n: number) => string; best: 'min' | 'max' }[] = [
     { label: 'Avg per night', get: (r) => quoteStay(r, r.rooms[0], checkIn, nights).avg, fmt: (n) => money(n), best: 'min' },
     { label: 'Room size', get: (r) => RESORT_META[r.id]?.sqft ?? 0, fmt: (n) => (n ? `${n} sq ft` : 'Campsite'), best: 'max' },
@@ -151,20 +168,29 @@ export function Hotel() {
   const [compare, setCompare] = useState<string[]>([]);
   const [showCompare, setShowCompare] = useState(false);
   const people = trip.guests.length;
+  const dest = trip.destination;
+  const PARK_KEYS = PARK_KEYS_BY[dest];
+  const pins = pinsFor(dest);
+  const RESORTS = resortsFor(dest);
+  const CATEGORIES = categoriesFor(dest);
+  const SORTS = sortsFor(dest);
+  const TRANSPORTS = TRANSPORTS_BY[dest];
   useFirstTimeTour('resorts');
 
   const list = useMemo(() => {
     const rows = RESORTS.filter((r) => (filter === 'All' || r.category === filter) && modes.every((m) => r.transport.includes(m)));
     const q = (r: Resort) => quoteStay(r, r.rooms[0], trip.checkIn, trip.nights).avg;
     const m = (r: Resort) => RESORT_META[r.id];
-    const key: Record<SortKey, (r: Resort) => number> = {
+    const key: Record<string, (r: Resort) => number> = {
       price: q, size: (r) => -(m(r)?.sqft ?? 0), theming: (r) => -(m(r)?.theming ?? 0) * 1000 + q(r) / 100, pool: (r) => -(m(r)?.pool ?? 0) * 1000 + q(r) / 100,
-      dining: (r) => -(m(r)?.dining ?? 0) * 1000 + q(r) / 100, mk: (r) => travelMinutes(r, 'mk'), epcot: (r) => travelMinutes(r, 'epcot'), dhs: (r) => travelMinutes(r, 'dhs'), ak: (r) => travelMinutes(r, 'ak'),
+      dining: (r) => -(m(r)?.dining ?? 0) * 1000 + q(r) / 100,
     };
-    return rows.sort((a, b) => key[sort](a) - key[sort](b));
-  }, [filter, modes, sort, trip.checkIn, trip.nights]);
+    const k = key[sort] ?? ((r: Resort) => travelMinutes(r, sort));
+    return rows.sort((a, b) => k(a) - k(b));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, modes, sort, trip.checkIn, trip.nights, dest]);
 
-  useEffect(() => { dot('happy', `${RESORTS.length} places to stay. Hover the map, or compare a few side by side!`); }, []);
+  useEffect(() => { dot('happy', dest === 'uor' ? `${RESORTS.length} Universal hotels. The big three on CityWalk include free Express Unlimited!` : `${RESORTS.length} places to stay. Hover the map, or compare a few side by side!`); }, [dest]);
 
   const pickRoom = (r: Resort, roomId: string, total: number, e: MouseEvent) => {
     const fx = useFx.getState();
@@ -224,7 +250,7 @@ export function Hotel() {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
         <motion.div variants={rise} style={{ flex: '1 1 340px', maxWidth: 440, position: 'sticky', top: 0 }}>
-          <ResortMap list={list} hover={hover} setHover={setHover} onPick={(id) => { play('pop'); scrollTo(id); }} selectedId={trip.resortId} />
+          <ResortMap dest={dest} list={list} hover={hover} setHover={setHover} onPick={(id) => { play('pop'); scrollTo(id); }} selectedId={trip.resortId} />
         </motion.div>
 
         <motion.div data-tour="resort-list" layout style={{ flex: '999 1 480px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -232,7 +258,8 @@ export function Hotel() {
           <AnimatePresence mode="popLayout">
             {list.map((r, i) => {
               const m = RESORT_META[r.id];
-              const q = quoteStay(r, r.rooms[0], trip.checkIn, trip.nights);
+              const disc = roomDiscount(trip, r);
+              const q = quoteStay(r, r.rooms[0], trip.checkIn, trip.nights, disc.pct);
               const forClient = trip.kind === 'client';
               const unlocked = forClient ? agencyCanBook(r.category, save.agency.upgrades) : has(`resort:${r.id}`);
               const isOpen = openId === r.id && unlocked;
@@ -255,6 +282,7 @@ export function Hotel() {
                         <div style={{ textAlign: 'right' }}>
                           <p className="display" style={{ fontSize: 24 }}>{money(q.avg)}<span className="muted" style={{ fontSize: 12 }}>/night</span></p>
                           <PriceSource kind={r.source} />
+                          {disc.pct > 0 && <div style={{ marginTop: 4 }}><Badge tone="ok">{Math.round(disc.pct * 100)}% off · {disc.label}</Badge></div>}
                         </div>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
@@ -273,7 +301,7 @@ export function Hotel() {
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {PARK_KEYS.map((p) => {
                           const min = travelMinutes(r, p);
-                          return <span key={p} className="chip" title={`About ${min} minutes to ${PARK_PINS[p].name}`} style={{ fontSize: 12, padding: '4px 9px', background: min <= 12 ? 'var(--ok-bg)' : 'var(--soft)', color: min <= 12 ? 'var(--ok-ink)' : 'var(--ink)' }}><span style={{ width: 7, height: 7, borderRadius: 7, background: PARK_PINS[p].color }} />{PARK_SHORT[p]} {min}m</span>;
+                          return <span key={p} className="chip" title={`About ${min} minutes to ${pins[p].name}`} style={{ fontSize: 12, padding: '4px 9px', background: min <= 12 ? 'var(--ok-bg)' : 'var(--soft)', color: min <= 12 ? 'var(--ok-ink)' : 'var(--ink)' }}><span style={{ width: 7, height: 7, borderRadius: 7, background: pins[p].color }} />{PARK_SHORT[p]} {min}m</span>;
                         })}
                         {r.transport.map((t) => <Badge key={t} tone="sky">{t}</Badge>)}
                       </div>
@@ -298,7 +326,7 @@ export function Hotel() {
                         <div style={{ padding: '0 18px 16px 28px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                           {r.perks.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{r.perks.map((p) => <Badge key={p} tone="ok">{p}</Badge>)}<Badge>Parking {money(r.parking)}/night</Badge>{r.resortFee > 0 && <Badge tone="warn">Resort fee {money(r.resortFee)}/night</Badge>}</div>}
                           {r.rooms.map((rm, ri) => {
-                            const rq = quoteStay(r, rm, trip.checkIn, trip.nights);
+                            const rq = quoteStay(r, rm, trip.checkIn, trip.nights, disc.pct);
                             const n = roomsNeeded(people, rm.sleeps);
                             const roomSel = sel && trip.roomId === rm.id;
                             return (
@@ -349,7 +377,7 @@ export function Hotel() {
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>{showCompare && <CompareSheet ids={compare} close={() => setShowCompare(false)} checkIn={trip.checkIn} nights={trip.nights} />}</AnimatePresence>
+      <AnimatePresence>{showCompare && <CompareSheet ids={compare} dest={dest} close={() => setShowCompare(false)} checkIn={trip.checkIn} nights={trip.nights} />}</AnimatePresence>
     </motion.div>
   );
 }

@@ -109,6 +109,7 @@ export function Chat() {
         <p className="eyebrow">Client file</p>
         <h2 style={{ fontSize: 22 }}>The {c.family}s</h2>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <Badge tone="sky">{c.destination === 'uor' ? 'Universal Orlando' : 'Walt Disney World'}</Badge>
           <Badge>{c.homeCity === 'LOCAL' ? 'Driving in' : `From ${originBy(c.homeCity).city}`}</Badge>
           <Badge>{clientDates(c)}</Badge>
           <Badge tone="ok">{money(c.budget)}{c.asked.includes('budget') ? (c.softBudget ? ' · a little flexible' : ' · hard limit') : ''}</Badge>

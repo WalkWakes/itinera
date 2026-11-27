@@ -4,10 +4,10 @@
 import type { Trip, SaveSlot, Settings, Guest, TicketPlan } from './store';
 import { normalizeAgency } from '../data/agencyState';
 
-export const SAVE_SCHEMA = 3;
+export const SAVE_SCHEMA = 4;
 
 /** What a brand-new Career starts with. */
-export const STARTING_UNLOCKS = ['resort:asmo', 'park:mk', 'tickets:2', 'origin:LOCAL', 'origin:ATL'];
+export const STARTING_UNLOCKS = ['resort:asmo', 'park:mk', 'tickets:2', 'origin:LOCAL', 'origin:ATL', 'resort:u-esd', 'park:usf'];
 
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
@@ -36,7 +36,7 @@ function normalizeTicket(v: unknown, checkIn: string): TicketPlan | null {
   if (!dates.length && typeof t.days === 'number') dates = Array.from({ length: t.days }, (_, i) => addDays(checkIn, i));
   if (!dates.length) return null;
   const parks = obj(t.parks) as TicketPlan['parks'];
-  return { ...t, dates: [...new Set(dates)].sort(), parks, hopper: bool(t.hopper, false), waterPark: bool(t.waterPark, false) } as TicketPlan;
+  return { ...t, dates: [...new Set(dates)].sort(), parks, hopper: bool(t.hopper, false), waterPark: bool(t.waterPark, false), express: obj(t.express) as TicketPlan['express'] } as TicketPlan;
 }
 
 export function normalizeTrip(v: unknown): Trip {
@@ -54,7 +54,7 @@ export function normalizeTrip(v: unknown): Trip {
     kind,
     scenarioId: typeof t.scenarioId === 'string' ? t.scenarioId : null,
     clientId: typeof t.clientId === 'string' ? t.clientId : null,
-    destination: str(t.destination, 'wdw'),
+    destination: t.destination === 'uor' ? 'uor' : 'wdw',
     depth: t.depth === 'simulation' ? 'simulation' : 'overview',
     homeCity: str(t.homeCity, 'ATL'),
     arriveAirport: t.arriveAirport === 'SFB' ? 'SFB' : 'MCO',
@@ -71,6 +71,8 @@ export function normalizeTrip(v: unknown): Trip {
     resortId: typeof t.resortId === 'string' ? t.resortId : null,
     roomId: typeof t.roomId === 'string' ? t.roomId : null,
     ticket: normalizeTicket(t.ticket, checkIn),
+    flResident: bool(t.flResident, false),
+    passes: obj(t.passes) as Trip['passes'],
     done: bool(t.done, false),
     result: t.result && typeof t.result === 'object' ? (t.result as Trip['result']) : null,
   } as Trip;
@@ -118,6 +120,6 @@ export function normalizeSettings(v: unknown): Settings {
     hints: bool(s.hints, true),
     toursSeen: arr(s.toursSeen, (x) => (typeof x === 'string' ? x : null)),
     fullscreen: bool(s.fullscreen, false),
-    installedPacks: [...new Set(['wdw', ...arr(s.installedPacks, (x) => (typeof x === 'string' ? x : null))])],
+    installedPacks: [...new Set(['wdw', 'uor', ...arr(s.installedPacks, (x) => (typeof x === 'string' ? x : null))])],
   } as Settings;
 }

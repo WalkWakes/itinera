@@ -103,7 +103,7 @@ export function PlanFlow() {
         style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 18, padding: '16px 22px' }}>
         <Pressable variant="soft" aria-label="Back home" style={{ padding: 12 }} onClick={() => go(trip.kind === 'scenario' ? 'scenarios' : trip.kind === 'client' ? 'agency' : 'home', -1)}><Icon name="back" /></Pressable>
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <p className="eyebrow" style={{ color: 'var(--primary-deep)' }}>{KIND_LABEL[trip.kind]} · Walt Disney World</p>
+          <p className="eyebrow" style={{ color: 'var(--primary-deep)' }}>{KIND_LABEL[trip.kind]} · {trip.destination === 'uor' ? 'Universal Orlando' : 'Walt Disney World'}</p>
           <h1 style={{ fontSize: 26, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{trip.name} · {fmtDate(trip.checkIn)} – {fmtDate(checkOut(trip), { month: 'short', day: 'numeric', year: 'numeric' })}</h1>
         </div>
         <BudgetBar />

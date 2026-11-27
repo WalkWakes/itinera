@@ -4,7 +4,7 @@ import { useStore, useTrip } from '../../state/store';
 import { costOf, money, roomsNeeded, tripFlights, checkOut } from '../../lib/cost';
 import { resortById } from '../../data/resorts';
 import { TRANSPORT, cabinFor } from '../../data/travel';
-import { PARKS } from '../../data/tickets';
+import { parkPinName } from '../../data/resorts';
 import { fmtDate, seasonOf, SEASON_LABEL } from '../../data/seasons';
 import { scenarioById, contextOf } from '../../data/scenarios';
 import { unlockById } from '../../data/unlocks';
@@ -79,7 +79,7 @@ export function Review() {
 
   const flightDetail = (f: typeof out, label: string) => (f ? `${label}: ${f.airline.name} ${f.depart} → ${f.arrive} · ${cabinFor(f, trip.cabin)?.name ?? ''}` : `${label}: not picked`);
   const perPerson = c.total / Math.max(1, trip.guests.length);
-  const ticketDays = trip.ticket ? [...trip.ticket.dates].sort().map((d) => `${fmtDate(d, { weekday: 'short' })} ${PARKS.find((p) => p.id === trip.ticket!.parks[d])?.short ?? ''}`).join(' · ') : '';
+  const ticketDays = trip.ticket ? [...trip.ticket.dates].sort().map((d) => `${fmtDate(d, { weekday: 'short' })} ${parkPinName(trip.ticket!.parks[d] ?? '')}`).join(' · ') : '';
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20, alignItems: 'start' }}>
@@ -91,7 +91,7 @@ export function Review() {
           {!local && <Line i={0} label="Flights" detail={`${flightDetail(out, 'There')} | ${flightDetail(ret, 'Home')} · ${trip.bags} bags`} amount={c.flights} missing={!out || !ret} onFix={() => fix('plan-flights')} />}
           <Line i={1} label="Getting around" detail={tr ? tr.name : 'Not picked yet'} amount={c.transport} missing={!tr} onFix={() => fix('plan-transport')} />
           <Line i={2} label="Resort" detail={resort && room ? `${resort.name} · ${room.name}${roomsNeeded(trip.guests.length, room.sleeps) > 1 ? ` × ${roomsNeeded(trip.guests.length, room.sleeps)}` : ''} · ${trip.nights} nights` : 'Not picked yet'} amount={c.hotel} missing={!resort || !room} onFix={() => fix('plan-hotel')} />
-          <Line i={3} label="Tickets" detail={trip.ticket ? `${trip.ticket.dates.length}-day${trip.ticket.hopper ? ' Park Hopper' : ''}${trip.ticket.waterPark ? ' + Water Park' : ''} · ${ticketDays}` : 'Not picked yet'} amount={c.tickets} missing={!trip.ticket} onFix={() => fix('plan-tickets')} />
+          <Line i={3} label="Tickets" detail={trip.ticket ? `${trip.ticket.dates.length} park day${trip.ticket.dates.length > 1 ? 's' : ''}${trip.ticket.hopper ? (trip.destination === 'uor' ? ' · park-to-park' : ' · Park Hopper') : ''}${trip.ticket.waterPark ? ' + Water Park' : ''}${Object.keys(trip.ticket.express ?? {}).length ? ' · Express' : ''}${trip.flResident ? ' · FL resident' : ''} · ${ticketDays}` : 'Not picked yet'} amount={c.tickets} missing={!trip.ticket} onFix={() => fix('plan-tickets')} />
         </div>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16 }}>
           <span style={{ fontWeight: 800, fontSize: 18 }}>Trip total</span>

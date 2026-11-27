@@ -206,6 +206,7 @@ function Office() {
                         </motion.span>
                       </div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <Badge tone="sky">{c.destination === 'uor' ? 'Universal Orlando' : 'Walt Disney World'}</Badge>
                         <Badge>{c.homeCity === 'LOCAL' ? 'Driving in' : `From ${originBy(c.homeCity).city}`}</Badge>
                         <Badge>{clientDates(c)} · {c.nights} nights</Badge>
                         <Badge>{c.members.length} guests</Badge>

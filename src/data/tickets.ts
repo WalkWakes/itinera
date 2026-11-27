@@ -4,8 +4,9 @@ import { seasonOf, isWeekendNight, type Season } from './seasons';
 // - Official 2027 1-day ranges from Disney's date-based calendar: lows of $119 (Animal Kingdom) and $129 (EPCOT);
 //   Jan-Oct 2027 peaks of $219 MK, $214 EPCOT, $209 DHS, $189 AK; holiday peak reported at $229.
 // - Daily values between those bounds are modeled by season.
-export type ParkId = 'mk' | 'epcot' | 'dhs' | 'ak';
-export const PARKS: { id: ParkId; name: string; short: string }[] = [
+export type WdwPark = 'mk' | 'epcot' | 'dhs' | 'ak';
+export type ParkId = WdwPark | 'usf' | 'ioa' | 'epic' | 'vb';
+export const PARKS: { id: WdwPark; name: string; short: string }[] = [
   { id: 'mk', name: 'Magic Kingdom', short: 'MK' },
   { id: 'epcot', name: 'EPCOT', short: 'EPCOT' },
   { id: 'dhs', name: "Disney's Hollywood Studios", short: 'DHS' },
@@ -13,7 +14,7 @@ export const PARKS: { id: ParkId; name: string; short: string }[] = [
 ];
 
 const TIER: Record<Season, number> = { value: 0, regular: 1, summer: 2, peak: 3, holiday: 4 };
-const ONE_DAY: Record<ParkId, number[]> = {
+const ONE_DAY: Record<WdwPark, number[]> = {
   mk: [139, 164, 184, 219, 229],
   dhs: [129, 154, 174, 209, 224],
   epcot: [129, 149, 169, 214, 224],
@@ -35,7 +36,7 @@ function tierFor(iso: string) {
   return t;
 }
 
-export function oneDayPrice(park: ParkId, iso: string) {
+export function oneDayPrice(park: WdwPark, iso: string) {
   return ONE_DAY[park][tierFor(iso)];
 }
 
@@ -70,4 +71,15 @@ export function spanDays(dates: string[]) {
 export function quotePlan(dates: string[], hopper: boolean, waterPark: boolean, ages: number[]) {
   const sorted = [...dates].sort();
   return quoteTickets(sorted[0], Math.max(1, sorted.length), hopper, waterPark, ages);
+}
+
+/** One guest's Walt Disney World ticket for exactly these park days (regular pricing). */
+export function wdwRegular(dates: string[], parks: Record<string, ParkId>, hopper: boolean, waterPark: boolean) {
+  const sorted = [...dates].sort();
+  const n = Math.min(sorted.length, 10);
+  const one = n === 1;
+  let amount = one ? oneDayPrice(((parks[sorted[0]] as WdwPark) in ONE_DAY ? parks[sorted[0]] : 'mk') as WdwPark, sorted[0]) : Math.round(ONE_DAY.mk[tierFor(sorted[0])] * MULTI[n]);
+  if (hopper) amount += one ? HOPPER_1DAY : HOPPER_MULTI(n);
+  if (waterPark) amount += WATER_PARK_OPTION;
+  return { label: `${n}-day ${hopper ? 'Park Hopper ' : ''}ticket${waterPark ? ' + Water Park' : ''}`, amount };
 }

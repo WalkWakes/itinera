@@ -6,6 +6,8 @@ import {
 import { contextOf } from '../data/scenarios';
 import { RESORT_META, travelMinutes } from '../data/resorts';
 import { PARKS, type ParkId } from '../data/tickets';
+import { UOR_PARKS } from '../data/universal';
+import { hotelIncludesExpress, type UorPark } from '../data/universal';
 import { addDays, fmtDate, seasonOf } from '../data/seasons';
 import { roomsNeeded, checkOut } from './cost';
 import { dot, useFx } from './fx';
@@ -39,7 +41,8 @@ function arrivalsFor(a: AgencyState, day: string): Client[] {
   const open = a.clients.filter((c) => c.status === 'inbox').length + out.length;
   for (let i = 0; i < (phone ? 2 : 1) && open + i < 5; i++) {
     const avoid = [...a.clients.filter((c) => ['inbox', 'talking', 'planning'].includes(c.status)).map((c) => c.family), ...out.map((c) => c.family)];
-    if (r() < p) out.push(generateClient(`${activeSave().id}-${day}-${i}`, day, a.prestige, rep ?? 3, a.upgrades, avoid));
+    const dests = useStore.getState().settings.installedPacks.filter((d): d is 'wdw' | 'uor' => d === 'wdw' || d === 'uor');
+    if (r() < p) out.push(generateClient(`${activeSave().id}-${day}-${i}`, day, a.prestige, rep ?? 3, a.upgrades, avoid, dests.length ? dests : ['wdw']));
     p *= 0.5;
   }
   return out;
@@ -123,7 +126,7 @@ export function decline(c: Client) {
 export function startPlanning(c: Client) {
   const st = useStore.getState();
   const tripId = st.newTrip('client', {
-    name: `The ${c.family}s`, clientId: c.id, homeCity: c.homeCity, arriveAirport: 'MCO', checkIn: c.checkIn, nights: c.nights, budget: c.budget,
+    name: `The ${c.family}s`, clientId: c.id, destination: c.destination ?? 'wdw', homeCity: c.homeCity, arriveAirport: 'MCO', checkIn: c.checkIn, nights: c.nights, budget: c.budget,
     guests: c.members.map((m) => ({ id: uid(), name: m.name, age: m.age })),
   });
   setClient(c.id, { status: 'planning', tripId });
@@ -154,7 +157,7 @@ export function wantScore(t: Trip, c: Client, w: WantId): number {
     case 'epcot-food': return pd.some((d) => d.park === 'epcot') ? 1 : has('epcot') ? 0.7 : 0;
     case 'animals': return pd.some((d) => d.park === 'ak') ? 1 : has('ak') ? 0.7 : 0;
     case 'pool': return !meta ? 0 : meta.pool >= 4 ? 1 : meta.pool === 3 ? 0.55 : 0.15;
-    case 'luxury': return !x.resort ? 0 : ['Deluxe', 'Deluxe Villa'].includes(x.resort.category) || x.resort.id === 'fs' ? 1 : x.resort.category === 'Partner' ? 0.7 : x.resort.category === 'Moderate' ? 0.4 : 0.1;
+    case 'luxury': return !x.resort ? 0 : ['Deluxe', 'Deluxe Villa', 'Signature Collection'].includes(x.resort.category) || x.resort.id === 'fs' ? 1 : ['Partner', 'Preferred'].includes(x.resort.category) ? 0.7 : ['Moderate', 'Prime Value'].includes(x.resort.category) ? 0.4 : 0.1;
     case 'cheap': return x.c.total <= c.budget * 0.88 ? 1 : x.c.total <= c.budget ? 0.6 : 0;
     case 'walkless': {
       if (!x.resort || !pd.length) return 0.5;
@@ -169,10 +172,26 @@ export function wantScore(t: Trip, c: Client, w: WantId): number {
     case 'comfort': return local ? 1 : t.cabin === 'first' ? 1 : t.cabin === 'comfort' ? 0.9 : 0.15;
     case 'big-room': return !x.room || !meta ? 0 : x.room.mult >= 1.9 || meta.sqft >= 370 ? 1 : meta.sqft >= 314 ? 0.55 : 0.15;
     case 'together': return x.room && roomsNeeded(t.guests.length, x.room.sleeps) === 1 ? 1 : 0;
+    case 'potter': {
+      const parks = new Set(pd.map((d) => d.park));
+      if (parks.has('usf') && parks.has('ioa') && t.ticket?.hopper) return 1;
+      return parks.has('usf') || parks.has('ioa') || parks.has('epic') ? 0.7 : 0;
+    }
+    case 'nintendo': return pd.some((d) => d.park === 'epic') ? 1 : 0;
+    case 'coasters': return pd.some((d) => d.park === 'ioa') ? 1 : pd.some((d) => d.park === 'epic') ? 0.6 : 0;
+    case 'volcano': return pd.some((d) => d.park === 'vb') ? 1 : 0;
+    case 'minions': return pd.some((d) => d.park === 'usf') ? 1 : 0;
+    case 'express': {
+      const theme = pd.filter((d) => d.park !== 'vb');
+      if (!theme.length) return 0;
+      const fast = theme.filter((d) => !!t.ticket?.express?.[d.date] || hotelIncludesExpress(x.resort, d.park as UorPark)).length;
+      return fast / theme.length >= 0.5 ? 1 : fast > 0 ? 0.5 : 0;
+    }
   }
+  return 0;
 }
 
-const PARK_NAME: Record<ParkId, string> = Object.fromEntries(PARKS.map((p) => [p.id, p.name])) as Record<ParkId, string>;
+const PARK_NAME: Record<ParkId, string> = Object.fromEntries([...PARKS, ...UOR_PARKS].map((p) => [p.id, p.name])) as Record<ParkId, string>;
 
 export function evaluate(t: Trip, c: Client): Evaluation {
   const x = contextOf(t);
@@ -202,10 +221,11 @@ export function evaluate(t: Trip, c: Client): Evaluation {
       if (easy && delta < 0) delta *= 0.6;
       if (Math.abs(delta) < 3) continue;
       const def = WANTS[w.id];
-      const parkFor: Partial<Record<WantId, ParkId>> = { castle: 'mk', starwars: 'dhs', 'epcot-food': 'epcot', animals: 'ak' };
+      const parkFor: Partial<Record<WantId, ParkId>> = { castle: 'mk', starwars: 'dhs', 'epcot-food': 'epcot', animals: 'ak', nintendo: 'epic', coasters: 'ioa', volcano: 'vb', minions: 'usf', potter: 'ioa' };
       let day = mid;
       const pk = parkFor[w.id];
       if (pk) day = dayOf(pd.find((d) => d.park === pk)?.date ?? addDays(t.checkIn, mid));
+      else if (w.id === 'express') day = pd.length ? dayOf(pd[0].date) : 1;
       else if (['nonstop', 'no-early', 'arrive-early', 'comfort'].includes(w.id)) day = w.id === 'no-early' && sc < 0.5 ? days - 1 : 0;
       else if (['pool', 'luxury', 'big-room', 'together'].includes(w.id)) day = Math.min(1, days - 1);
       else if (w.id === 'walkless') day = pd.length ? dayOf(pd[0].date) : 1;
